@@ -53,26 +53,26 @@ Boxarr is your automated bridge between the box office and your media library. I
 <table>
   <tr>
     <td align="center">
-      <img src="screenshots/weekly-view.png" width="400"/>
+      <img src="screenshots/overview.png" width="400"/>
       <br>
-      <b>Weekly Box Office View</b>
+      <b>Dashboard Overview</b>
     </td>
     <td align="center">
-      <img src="screenshots/settings-page.png" width="400"/>
+      <img src="screenshots/last-week.png" width="400"/>
       <br>
-      <b>Settings Configuration</b>
+      <b>Weekly Box Office View</b>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="screenshots/auto-add-filters.png" width="400"/>
+      <img src="screenshots/setup.png" width="400"/>
       <br>
-      <b>Advanced Filtering</b>
+      <b>Initial Setup Wizard</b>
     </td>
     <td align="center">
-      <img src="screenshots/genre-folders.png" width="400"/>
+      <img src="screenshots/dashboard-light.png" width="400"/>
       <br>
-      <b>Genre-Based Organization</b>
+      <b>Light Theme Dashboard</b>
     </td>
   </tr>
 </table>
