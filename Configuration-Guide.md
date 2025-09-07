@@ -211,6 +211,26 @@ rating_filter:
 | **NC-17** | Adults Only |
 | **NR** | Not Rated |
 
+#### Ignore Re-releases Filter
+
+Skip older movies that are being re-released in theaters:
+
+```yaml
+auto_add:
+  ignore_rereleases: true  # Skip movies older than (year - 1)
+```
+
+**How it works:**
+- When fetching box office data for a specific week, this filter skips movies released before the previous year
+- Example: When fetching any week in 2021, only movies from 2020–2021 will be auto-added
+- Re-releases of classic films or anniversary editions will be automatically skipped
+- Useful for focusing on current releases rather than theatrical re-runs
+
+**Use cases:**
+- Avoid adding movies you likely already have in your library
+- Focus on new releases rather than anniversary re-releases
+- Prevent duplicate additions of older films getting limited theatrical runs
+
 ## 📅 Scheduler Settings
 
 ### Basic Schedule Configuration
