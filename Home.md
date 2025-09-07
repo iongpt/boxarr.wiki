@@ -1,7 +1,7 @@
 # Welcome to Boxarr Wiki
 
 <div align="center">
-  <img src="screenshots/boxarr-logo.png" alt="Boxarr Logo" width="200"/>
+  <img src="screenshots/boxar-logo.jpeg" alt="Boxarr Logo" width="200"/>
   
   **Automatically track and add trending box office movies to your Radarr library**
   
@@ -16,26 +16,25 @@
 
 Boxarr is your automated bridge between the box office and your media library. It monitors weekly box office charts and seamlessly integrates trending movies into your Radarr instance, ensuring your collection always has what people want to watch.
 
-![Dashboard Overview](screenshots/dashboard-overview.png)
+![Dashboard Overview](screenshots/dashboard.png)
 
 ## 🚀 Quick Links
 
 ### Getting Started
 - **[📦 Installation Guide](Installation-Guide)** - Get Boxarr up and running
 - **[⚙️ Initial Setup](Initial-Setup)** - Configure your first connection
-- **[🎯 Quick Start Tutorial](Quick-Start-Tutorial)** - 5-minute setup guide
 
 ### Core Features
 - **[📊 Box Office Tracking](Box-Office-Tracking)** - How weekly tracking works
-- **[🔄 Radarr Integration](Radarr-Integration)** - Seamless library management
-- **[🤖 Auto-Add Movies](Auto-Add-Movies)** - Automated movie additions
+- **[🔄 Radarr Integration](Configuration-Guide#radarr-connection)** - Seamless library management
+- **[🤖 Auto-Add Movies](Configuration-Guide#automation-settings)** - Automated movie additions
 - **[🗂️ Genre-Based Root Folders](Genre-Based-Root-Folders)** - Smart content organization
 
 ### Configuration
 - **[⚙️ Configuration Guide](Configuration-Guide)** - All settings explained
-- **[📅 Scheduler Settings](Scheduler-Settings)** - Automation configuration
-- **[🎬 Quality Profiles](Quality-Profiles)** - Managing video quality
-- **[🔍 Advanced Filters](Advanced-Filters)** - Fine-tune what gets added
+- **[📅 Scheduler Settings](Configuration-Guide#automation-settings)** - Automation configuration
+- **[🎬 Quality Profiles](Configuration-Guide#quality-settings)** - Managing video quality
+- **[🔍 Advanced Filters](Configuration-Guide#filter-settings)** - Fine-tune what gets added
 
 ### Advanced Topics
 - **[🔧 Reverse Proxy Setup](Reverse-Proxy-Setup)** - Run behind nginx/traefik
