@@ -1,7 +1,7 @@
 # Welcome to Boxarr Wiki
 
 <div align="center">
-  <img src="screenshots/boxar-logo.jpeg" alt="Boxarr Logo" width="200"/>
+  <img src="screenshots/boxar-logo.png" alt="Boxarr Logo" width="200"/>
   
   **Automatically track and add trending box office movies to your Radarr library**
   
