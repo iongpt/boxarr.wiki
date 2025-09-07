@@ -1,462 +1,342 @@
 # Configuration Guide
 
-This comprehensive guide covers all configuration options available in Boxarr. All settings can be managed through the web interface or configuration files.
-
-## 📍 Configuration Locations
-
-Boxarr stores configuration in multiple places:
-
-| Type | Location | Purpose |
-|------|----------|---------|
-| **Main Config** | `/config/config.yaml` | Primary settings |
-| **Root Folders** | `/config/root-folders.yaml` | Genre-based folder mappings |
-| **Weekly Data** | `/config/weekly_pages/` | Box office data cache |
-| **Logs** | `/config/logs/` | Application logs |
-
-## 🎛️ Settings Overview
-
-Access settings at `http://your-server:8888/settings`:
-
-![Settings Page Overview](screenshots/settings-overview.png)
-
-## 🔌 Radarr Connection
-
-### Basic Connection Settings
-
-![Radarr Connection Settings](screenshots/radarr-connection-settings.png)
-
-| Setting | Description | Example |
-|---------|-------------|---------|
-| **URL** | Radarr server address | `http://192.168.1.100:7878` |
-| **API Key** | Authentication token | `abc123def456...` |
-| **Timeout** | Connection timeout (seconds) | `30` |
-| **Retry Count** | Failed request retries | `3` |
-
-### Advanced Connection Options
-
-```yaml
-# config.yaml
-radarr:
-  url: "http://radarr:7878"
-  api_key: "your-api-key-here"
-  timeout: 30
-  verify_ssl: true
-  proxy: null
-```
-
-### Testing Connection
-
-Always test after changing connection settings:
-
-1. Click **"Test Connection"** button
-2. Wait for response
-3. Check status message
-
-![Connection Test Results](screenshots/connection-test.png)
-
-## 📊 Quality Profiles
-
-### Profile Configuration
-
-![Quality Profile Settings](screenshots/quality-profiles.png)
-
-#### Default Quality Profile
-Used when adding new movies automatically:
-
-**Storage-Conscious Options:**
-- `HD-720p` - Smallest file sizes
-- `HD-1080p` - Good balance
-- `Webdl-1080p` - Better quality, moderate size
-
-**Quality-Focused Options:**
-- `Bluray-1080p` - High quality
-- `Remux-1080p` - Best 1080p quality
-- `Ultra-HD` - 4K content
-
-#### Upgrade Quality Profile
-For selective quality improvements:
-
-- Should be higher than default profile
-- Used via "Upgrade" button in UI
-- Example: Default=1080p, Upgrade=4K
-
-### Custom Profile Mapping
-
-For advanced users, map specific genres to profiles:
-
-```yaml
-# config.yaml
-quality_mappings:
-  action: "Ultra-HD"
-  documentary: "HD-1080p"
-  animation: "Bluray-1080p"
-```
-
-## 🗂️ Root Folder Management
-
-### Default Root Folder
-
-![Root Folder Settings](screenshots/root-folder-settings.png)
-
-Select where movies are stored by default:
-- Must exist in Radarr
-- Needs sufficient space
-- Can be overridden by genre rules
-
-### Genre-Based Root Folders
-
-Enable smart organization by genre:
-
-![Genre Folder Configuration](screenshots/genre-folders-config.png)
-
-#### Configuration Example
-
-```yaml
-# root-folders.yaml
-enabled: true
-rules:
-  - genres: ["Horror", "Thriller"]
-    path: "/movies/scary"
-    priority: 0
-  
-  - genres: ["Animation", "Family"]
-    path: "/movies/family"
-    priority: 1
-  
-  - genres: ["Documentary"]
-    path: "/movies/documentary"
-    priority: 2
-  
-  - genres: ["Action", "Adventure", "Sci-Fi"]
-    path: "/movies/action"
-    priority: 3
-
-default_path: "/movies/general"
-```
-
-#### How It Works
-
-1. **Rules are evaluated top to bottom** (priority 0 → highest)
-2. **First matching rule wins**
-3. **Falls back to default** if no match
-4. **Case-insensitive** genre matching
-
-## 🤖 Auto-Add Configuration
-
-### Basic Auto-Add Settings
-
-![Auto-Add Settings](screenshots/auto-add-settings.png)
-
-| Setting | Description | Default |
-|---------|-------------|---------|
-| **Enable Auto-Add** | Automatically add missing movies | `false` |
-| **Search on Add** | Trigger download search | `true` |
-| **Monitor Movies** | Monitor for availability | `true` |
-| **Minimum Availability** | When movie is available | `announced` |
-
-### Advanced Filtering
-
-![Advanced Filters](screenshots/advanced-filters-detail.png)
-
-#### Top X Limit
-Only add the highest-ranking movies:
-
-```yaml
-auto_add:
-  enabled: true
-  top_limit: 5  # Only add top 5 movies
-```
-
-#### Genre Filtering
-
-**Whitelist Mode** (only these genres):
-```yaml
-genre_filter:
-  mode: "whitelist"
-  genres:
-    - "Action"
-    - "Adventure"
-    - "Sci-Fi"
-```
-
-**Blacklist Mode** (exclude these genres):
-```yaml
-genre_filter:
-  mode: "blacklist"
-  genres:
-    - "Horror"
-    - "Documentary"
-```
-
-#### Age Rating Filter
-
-Control content by MPAA ratings:
-
-```yaml
-rating_filter:
-  allowed_ratings:
-    - "G"
-    - "PG"
-    - "PG-13"
-    - "R"
-  exclude_unrated: false
-```
-
-| Rating | Description |
-|--------|-------------|
-| **G** | General Audiences |
-| **PG** | Parental Guidance |
-| **PG-13** | Parents Strongly Cautioned |
-| **R** | Restricted |
-| **NC-17** | Adults Only |
-| **NR** | Not Rated |
-
-#### Ignore Re-releases Filter
-
-Skip older movies that are being re-released in theaters:
-
-```yaml
-auto_add:
-  ignore_rereleases: true  # Skip movies older than (year - 1)
-```
-
-**How it works:**
-- When fetching box office data for a specific week, this filter skips movies released before the previous year
-- Example: When fetching any week in 2021, only movies from 2020–2021 will be auto-added
-- Re-releases of classic films or anniversary editions will be automatically skipped
-- Useful for focusing on current releases rather than theatrical re-runs
-
-**Use cases:**
-- Avoid adding movies you likely already have in your library
-- Focus on new releases rather than anniversary re-releases
-- Prevent duplicate additions of older films getting limited theatrical runs
-
-## 📅 Scheduler Settings
-
-### Basic Schedule Configuration
-
-![Scheduler Settings](screenshots/scheduler-settings.png)
-
-| Setting | Description | Default |
-|---------|-------------|---------|
-| **Enabled** | Run automatically | `true` |
-| **Schedule** | Cron expression | `0 23 * * 2` |
-| **Timezone** | Schedule timezone | System TZ |
-
-### Cron Expression Guide
-
-```
-┌───────────── minute (0 - 59)
-│ ┌───────────── hour (0 - 23)
-│ │ ┌───────────── day of month (1 - 31)
-│ │ │ ┌───────────── month (1 - 12)
-│ │ │ │ ┌───────────── day of week (0 - 6)
-│ │ │ │ │
-* * * * *
-```
-
-**Common Schedules:**
-
-| Schedule | Cron | Description |
-|----------|------|-------------|
-| **Weekly Tuesday 11pm** | `0 23 * * 2` | Default setting |
-| **Daily at midnight** | `0 0 * * *` | Every day |
-| **Twice weekly** | `0 23 * * 2,5` | Tue & Fri |
-| **Every 6 hours** | `0 */6 * * *` | 4 times daily |
-
-### Manual Trigger
-
-Trigger update manually:
-1. Go to Settings
-2. Click **"Run Now"** button
-3. Check progress in logs
-
-![Manual Trigger](screenshots/manual-trigger.png)
-
-## 🎨 UI Customization
-
-### Theme Settings
-
-```yaml
-ui:
-  theme: "dark"  # dark, light, auto
-  items_per_page: 20
-  show_revenue: true
-  show_theaters: true
-  date_format: "MM/DD/YYYY"
-```
-
-### Dashboard Layout
-
-Control what's displayed:
-
-![Dashboard Customization](screenshots/dashboard-custom.png)
-
-| Option | Description |
-|--------|-------------|
-| **Compact View** | Smaller movie cards |
-| **Show Revenue** | Display box office earnings |
-| **Show Theaters** | Display theater count |
-| **Hide Downloaded** | Only show missing movies |
-
-## 🔒 Security Settings
-
-### API Authentication
-
-Enable API key for REST endpoints:
-
-```yaml
-security:
-  api_key_required: true
-  api_key: "your-secure-api-key"
-  allowed_origins:
-    - "http://localhost:*"
-    - "https://yourdomain.com"
-```
-
-### Access Control
-
-```yaml
-access:
-  read_only_mode: false
-  disable_delete: false
-  require_confirmation: true
-```
-
-## 📝 Logging Configuration
-
-### Log Levels
-
-![Logging Settings](screenshots/logging-settings.png)
-
-| Level | Description | Use Case |
-|-------|-------------|----------|
-| **ERROR** | Only errors | Production |
-| **WARNING** | Errors + warnings | Normal use |
-| **INFO** | + Information | Default |
-| **DEBUG** | Everything | Troubleshooting |
-
-### Log Management
-
-```yaml
-logging:
-  level: "INFO"
-  max_size: "10MB"
-  max_backups: 5
-  format: "json"  # json or text
-  location: "/config/logs"
-```
-
-## 🔧 Advanced Configuration
-
-### Performance Tuning
-
-```yaml
-performance:
-  cache_ttl: 3600  # Cache duration in seconds
-  max_workers: 4   # Parallel processing threads
-  batch_size: 10   # Movies per batch
-  request_delay: 1 # Seconds between API calls
-```
-
-### Data Retention
-
-```yaml
-retention:
-  keep_weeks: 52  # Keep 1 year of data
-  auto_cleanup: true
-  cleanup_schedule: "0 2 * * 0"  # Sunday 2am
-```
-
-### Notification Settings
-
-```yaml
-notifications:
-  enabled: false
-  webhook_url: "https://discord.com/api/webhooks/..."
-  events:
-    - "movie_added"
-    - "update_complete"
-    - "error_occurred"
-```
-
-## 💾 Backup and Restore
-
-### Creating Backups
-
-1. Stop Boxarr
-2. Copy the `/config` directory
-3. Restart Boxarr
-
-```bash
-# Docker backup
-docker stop boxarr
-tar -czf boxarr-backup-$(date +%Y%m%d).tar.gz /path/to/config
-docker start boxarr
-```
-
-### Restoring Configuration
-
-1. Stop Boxarr
-2. Replace `/config` directory
-3. Restart Boxarr
-
-```bash
-# Docker restore
-docker stop boxarr
-tar -xzf boxarr-backup.tar.gz -C /
-docker start boxarr
-```
-
-## 🔄 Configuration Migration
-
-### Upgrading from Older Versions
-
-Boxarr automatically migrates configurations:
-
-1. Backup current config
-2. Update Boxarr
-3. Start application
-4. Verify settings
-
-### Manual Migration
-
-If automatic migration fails:
-
-```python
-# Check config version
-cat /config/config.yaml | grep version
-
-# Run migration script
-python scripts/migrate_config.py --from 1.0 --to 2.0
-```
-
-## ✅ Best Practices
-
-### Configuration Tips
-
-1. **Test changes** in Test Connection before saving
-2. **Backup** before major changes
-3. **Start conservative** with auto-add settings
-4. **Monitor logs** after configuration changes
-5. **Document** custom settings for team members
-
-### Security Recommendations
-
-1. **Use strong API keys** (32+ characters)
-2. **Enable HTTPS** for external access
-3. **Restrict network access** with firewall rules
-4. **Regular backups** of configuration
-5. **Update regularly** for security patches
-
-## 🆘 Configuration Help
-
-If you need help with configuration:
-
-1. Check [FAQ](FAQ) for common questions
-2. Review [Examples](Configuration-Examples) for templates
-3. Ask in [Discussions](https://github.com/iongpt/boxarr/discussions)
-4. Report bugs in [Issues](https://github.com/iongpt/boxarr/issues)
+Complete reference for all Boxarr configuration options available through the web interface at `http://your-server:8888/setup` or `/settings`.
+
+![Boxarr Settings Page](screenshots/setup.png)
+
+## Radarr Connection
+
+The first section establishes the connection to your Radarr instance.
+
+### Radarr URL
+- **Field**: Text input for your Radarr server address
+- **Format**: `http://[host]:[port]` or `https://[host]:[port]`
+- **Examples**: 
+  - `http://192.168.1.100:7878`
+  - `https://radarr.mydomain.com`
+  - `http://radarr:7878` (Docker network)
+- **Note**: Include the protocol (http/https) and port number
+
+### Radarr API Key
+- **Field**: Text input for authentication token
+- **Location in Radarr**: Settings → General → Security → API Key
+- **Format**: 32-character alphanumeric string
+- **Security**: Keep this key secret and secure
+
+### Test Connection Button
+- **Purpose**: Verify Radarr connection before saving
+- **Success**: Green checkmark appears
+- **Failure**: Red error message with details
+- **Always test** before saving configuration
+
+## Quality Settings
+
+Configure how movies are added to your library.
+
+### Root Folder
+- **Field**: Dropdown selector
+- **Options**: Populated from Radarr's configured root folders
+- **Purpose**: Default storage location for new movies
+- **Example**: `/movies`, `/media/movies`, `/mnt/storage/movies`
+- **Note**: Can be overridden by genre-based folders (see below)
+
+### Default Quality Profile
+- **Field**: Dropdown selector
+- **Options**: Populated from Radarr's quality profiles
+- **Purpose**: Quality profile used when automatically adding movies
+- **Common Options**:
+  - `HD-1080p` - Standard high definition
+  - `HD-720p` - Lower quality, smaller files
+  - `Ultra-HD` - 4K quality
+  - `Remux` - Highest quality
+- **Recommendation**: Choose based on storage capacity and bandwidth
+
+### Upgrade Quality Profile (Optional)
+- **Field**: Dropdown selector
+- **Default**: Ultra-HD
+- **Purpose**: Profile used when manually upgrading a movie's quality
+- **Usage**: Applied when clicking "Upgrade" button on dashboard
+- **Best Practice**: Set higher than default profile
+
+## Automation Settings
+
+Control automatic movie additions and scheduling.
+
+### Enable Automatic Updates
+- **Field**: Checkbox
+- **Default**: Unchecked
+- **Purpose**: Automatically add missing box office movies to Radarr
+- **Recommendation**: Enable after testing manual additions
+
+### Update Day
+- **Field**: Dropdown selector
+- **Options**: Sunday through Saturday
+- **Default**: Sunday
+- **Purpose**: Day of week to check for new box office data
+- **Note**: Box office data typically updates on Tuesdays
+
+### Update Time
+- **Field**: Time selector
+- **Default**: 10:00 PM
+- **Format**: 12-hour (AM/PM) or 24-hour based on locale
+- **Purpose**: Time to run the automatic update
+- **Timezone**: Uses system timezone
+
+### Auto-Add Missing Movies
+- **Field**: Checkbox
+- **Purpose**: Automatically add movies not in your library
+- **Works with**: Enable Automatic Updates setting
+- **Caution**: Can add many movies if not filtered
+
+## Filter Settings
+
+Control which movies are automatically added.
+
+### Maximum Movies to Add
+- **Field**: Number input with increment/decrement buttons
+- **Default**: 10 movies
+- **Range**: 1-50 (or as configured)
+- **Purpose**: Limit number of movies added per update
+- **Usage**: Only top X movies by box office ranking
+- **Example**: Set to 5 to only add top 5 performers
+
+### Enable Genres Filter
+- **Field**: Checkbox
+- **Purpose**: Filter movies by genre
+- **When Enabled**: Shows genre selection options
+- **Options When Enabled**:
+  - **Filter Inputs**: Text fields for genres
+  - **Include/Exclude modes**: Choose whitelist or blacklist approach
+
+### Filter Inputs (Genres)
+- **Include**: Only add movies with these genres
+- **Exclude**: Don't add movies with these genres
+- **Format**: Comma-separated list
+- **Examples**: `Action, Adventure, Sci-Fi`
+- **Case**: Case-insensitive matching
+
+### Enable Age Rating Filter
+- **Field**: Checkbox
+- **Purpose**: Filter movies by MPAA rating
+- **When Enabled**: Shows rating checkboxes
+- **Available Ratings**:
+  - G - General Audiences
+  - PG - Parental Guidance
+  - PG-13 - Parents Strongly Cautioned
+  - R - Restricted
+  - NC-17 - Adults Only
+  - NR - Not Rated
+
+### Allowed Age Ratings
+- **Type**: Multiple checkboxes
+- **Default**: PG-13, R checked
+- **Purpose**: Only add movies with selected ratings
+- **Note**: Multiple selections allowed
+
+### Ignore Re-releases
+- **Field**: Checkbox
+- **Purpose**: Skip older movies being re-released
+- **Logic**: Ignores movies released before (current year - 1)
+- **Example**: In 2024, skips movies released before 2023
+- **Use Case**: Avoid duplicate additions of classic re-releases
+
+## Quality Upgrade Buttons
+
+Quick upgrade options for existing movies.
+
+### Purpose
+- Shows buttons for upgrades to common quality profiles
+- Only appears for movies already in library
+- One-click quality profile changes
+
+### How It Works
+- When a movie exists at lower quality
+- Clicking a profile button changes the movie's profile in Radarr
+- Triggers new search for better quality
+
+## Scheduler Debug
+
+Monitor and control the update scheduler.
+
+### Service Status
+- **Display**: Shows "Running" or "Stopped"
+- **Green indicator**: Service is active
+- **Purpose**: Verify scheduler is operational
+
+### Next Run
+- **Display**: Date and time of next scheduled update
+- **Format**: `01/09/2025, 22:00:00` (based on locale)
+- **Updates**: After each run or configuration change
+
+### Last Run
+- **Display**: Date and time of last update
+- **Format**: Same as Next Run
+- **Shows**: "Never" if not yet run
+
+### Active Jobs
+- **Display**: Number of currently running jobs
+- **Normal**: Should be 0 or 1
+- **Purpose**: Monitor for stuck jobs
+
+### Timezone
+- **Display**: System timezone
+- **Example**: `America/New_York`
+- **Important**: Affects schedule times
+
+### Manual Controls
+- **Update Now**: Trigger immediate update
+- **Restart**: Restart scheduler service
+- **Scheduler Logs**: View detailed logs
+
+## UI Settings
+
+Customize the interface appearance.
+
+### Theme
+- **Field**: Dropdown selector
+- **Options**:
+  - Dark - Dark background theme
+  - Light - Light background theme
+  - Auto - Follow system preference
+- **Default**: Dark
+- **Changes**: Apply immediately
+
+## Advanced Settings
+
+Additional configuration options.
+
+### Purpose
+- Access to less common settings
+- Technical configuration options
+- Debugging features
+
+### When to Use
+- Only modify if you understand the implications
+- Most users won't need these settings
+- Can affect system performance
+
+## Genre-Based Root Folders (Optional)
+
+Organize movies into different folders based on genre.
+
+### Enable Genre-Based Organization
+- **Field**: Checkbox
+- **Purpose**: Automatically sort movies by genre
+- **When Enabled**: Movies placed in genre-specific folders
+
+### How to Configure
+1. Enable the checkbox
+2. Define rules for each genre
+3. Set folder paths for each rule
+4. Specify priority order
+
+### Rule Structure
+- **Genres**: List of genres to match
+- **Path**: Folder path for matched movies
+- **Priority**: Order of evaluation (0 = highest)
+
+### Example Configuration
+- Horror, Thriller → `/movies/scary`
+- Animation, Family → `/movies/family`
+- Action, Adventure → `/movies/action`
+- Default → `/movies/general`
+
+## Active Rules
+
+Shows currently configured genre folder rules.
+
+### Table Columns
+- **Genres**: Genre names for the rule
+- **Target Folder**: Destination path
+- **Priority**: Execution order
+- **Actions**: Edit/Delete buttons
+
+### Managing Rules
+- **Add Rule**: Click "+" button
+- **Edit Rule**: Click pencil icon
+- **Delete Rule**: Click trash icon
+- **Reorder**: Drag to change priority
+
+## How it works
+
+Information section explaining Boxarr's operation.
+
+### Process Overview
+1. Boxarr fetches box office data from its data source
+2. Compares with your Radarr library
+3. Identifies missing movies
+4. Applies configured filters
+5. Adds filtered movies to Radarr
+
+### First Matching Rule
+- Rules evaluated top to bottom
+- First matching genre determines folder
+- No match uses default root folder
+
+## Current URL Base
+
+Shows current Boxarr URL configuration.
+
+### Display
+- Shows base URL for Boxarr instance
+- Example: `http://192.168.1.100:8888`
+- Used for API endpoints and webhooks
+
+### When Accessible At
+- Shows alternative access URLs
+- Useful for reverse proxy setups
+- Example: `https://boxarr.mydomain.com`
+
+## How to Configure
+
+Instructions for accessing configuration.
+
+### Access Methods
+1. **Initial Setup**: `/setup` on first run
+2. **Settings Page**: `/settings` after setup
+3. **Direct Edit**: Modify config files (advanced)
+
+### Best Practices
+1. Test connection before saving
+2. Start with conservative settings
+3. Monitor first automatic run
+4. Adjust filters based on results
+5. Check logs for any issues
+
+## Save Configuration
+
+### Save Configuration Button
+- **Location**: Bottom right of page
+- **Color**: Purple/blue gradient
+- **Action**: Saves all settings and restarts services
+- **Confirmation**: Shows success message
+- **Note**: Some changes require service restart
+
+## Navigation
+
+### Back to Dashboard
+- Returns to main box office view
+- Unsaved changes warning appears
+- Quick way to cancel configuration
+
+## Tips for Configuration
+
+### Initial Setup
+1. Start with auto-add disabled
+2. Test with manual additions first
+3. Configure filters before enabling automation
+4. Set reasonable movie limits
+
+### Performance
+1. Lower movie limits reduce API calls
+2. Genre filters reduce processing
+3. Schedule during off-peak hours
+
+### Maintenance
+1. Review logs weekly
+2. Adjust filters based on additions
+3. Monitor disk space
+4. Update quality profiles as needed
 
 ---
 
