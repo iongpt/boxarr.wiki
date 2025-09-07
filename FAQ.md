@@ -288,41 +288,65 @@ docker start boxarr
 
 ## 🔒 Security Questions
 
-### Is Boxarr secure?
+### Is Boxarr designed for internet exposure?
 
-Boxarr follows security best practices:
-- No default passwords
-- API key authentication
-- Input validation
-- No external data storage
-- Regular security updates
+**No.** Boxarr is designed for local network use only:
+- **No built-in authentication** - Anyone with access can modify settings
+- **No user management** - Single-user design
+- **No encryption** - HTTP only, no HTTPS support
+- **Full control access** - Can trigger downloads and modify Radarr
 
-### Should I expose Boxarr to the internet?
+⚠️ **Important**: Boxarr should ONLY be accessible within your trusted local network.
 
-Not recommended directly. Use:
-1. **VPN** for remote access
-2. **Reverse proxy** with authentication
-3. **Cloudflare Tunnel** for secure access
+### How should I access Boxarr remotely?
 
-### How do I add authentication?
+For remote access, use one of these secure methods:
 
-Use a reverse proxy like Nginx:
+1. **VPN** (Recommended)
+   - Connect to your home network via VPN
+   - Access Boxarr as if you were local
+   - Most secure option
 
-```nginx
-location /boxarr/ {
-    auth_basic "Restricted";
-    auth_basic_user_file /etc/nginx/.htpasswd;
-    proxy_pass http://localhost:8888/;
-}
-```
+2. **Reverse Proxy with Authentication**
+   ```nginx
+   location /boxarr/ {
+       auth_basic "Restricted";
+       auth_basic_user_file /etc/nginx/.htpasswd;
+       proxy_pass http://localhost:8888/;
+   }
+   ```
+
+3. **SSH Tunnel**
+   ```bash
+   ssh -L 8888:localhost:8888 your-server
+   # Then access via http://localhost:8888
+   ```
+
+### What are the security implications?
+
+Since Boxarr has no authentication:
+- ⚠️ **Anyone on your network can access it**
+- ⚠️ **They can change all settings**
+- ⚠️ **They can trigger movie downloads**
+- ⚠️ **They can access your Radarr through it**
+
+This is by design - Boxarr trusts your local network.
 
 ### Are my Radarr credentials safe?
 
-Yes:
-- Stored locally in `/config`
-- Never transmitted externally
+Yes, with caveats:
+- Stored locally in `/config/config.yaml`
+- Never transmitted to external services
 - Only used for Radarr API calls
-- Can be encrypted at rest
+- **BUT** anyone with Boxarr access can view them in settings
+
+### How can I improve security?
+
+1. **Network isolation** - Run on isolated VLAN
+2. **Firewall rules** - Restrict access to specific IPs
+3. **Container restrictions** - Use Docker's security features
+4. **Regular updates** - Keep Boxarr updated
+5. **Monitor access** - Check logs regularly
 
 ## 🌐 Network Questions
 

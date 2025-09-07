@@ -1,886 +1,435 @@
 # API Reference
 
-Boxarr provides a comprehensive REST API for integration and automation. All endpoints return JSON responses.
+Boxarr exposes a REST API used by the Web UI and for integrations. Endpoints return JSON (or HTML where noted) and use standard HTTP status codes. There is no global {status,data} envelope.
 
-## 📍 API Overview
+## Overview
 
-### Base URL
-```
-http://your-server:8888/api
-```
+- Base URL (default): `http://your-server:8888`
+- API prefix: all endpoints are under `/api/...`
+- Auth: none (as of now)
+- Interactive docs (Swagger): `http://your-server:8888/api/docs`
 
-### Authentication
-Currently, no authentication is required for API access. This will be configurable in future versions.
+Note on reverse proxy and URL base:
+- If you set `BOXARR_URL_BASE=boxarr` (or configure a base path), all paths are automatically prefixed. For example, the health endpoint becomes `/boxarr/api/health` and docs `/boxarr/api/docs`.
 
-### Response Format
-All responses follow this structure:
+---
 
-```json
-{
-  "status": "success|error",
-  "data": {...},
-  "message": "Optional message",
-  "timestamp": "2024-11-10T12:00:00Z"
-}
-```
+## System
 
-### Error Responses
-```json
-{
-  "status": "error",
-  "error": {
-    "code": "ERROR_CODE",
-    "message": "Human readable error message",
-    "details": {...}
-  }
-}
-```
-
-## 📚 API Documentation
-
-### Interactive Documentation
-Access Swagger UI at:
-```
-http://your-server:8888/api/docs
-```
-
-![API Documentation](screenshots/api-docs.png)
-
-## 🎬 Box Office Endpoints
-
-### Get Current Week
-
-Fetch the current week's box office data.
-
+### Health
 ```http
-GET /api/boxoffice/current
+GET /api/health
 ```
-
-**Response:**
+Response:
 ```json
 {
-  "status": "success",
-  "data": {
-    "week": "2024-45",
-    "date_range": "November 4-10, 2024",
-    "movies": [
-      {
-        "rank": 1,
-        "title": "Black Panther: Wakanda Forever",
-        "weekend_gross": 180000000,
-        "total_gross": 180000000,
-        "theater_count": 4396,
-        "radarr_status": "missing",
-        "tmdb_id": 505642,
-        "poster_url": "https://image.tmdb.org/...",
-        "genres": ["Action", "Adventure", "Sci-Fi"]
-      }
-    ],
-    "total_revenue": 425000000,
-    "last_updated": "2024-11-10T23:00:00Z"
-  }
+  "status": "healthy",
+  "version": "1.2.0",
+  "radarr_configured": true,
+  "radarr_connected": true,
+  "scheduler_enabled": true
 }
 ```
 
-### Get Specific Week
+---
 
-Fetch box office data for a specific week.
+## Configuration
 
-```http
-GET /api/boxoffice/week/{year}-{week}
-```
-
-**Parameters:**
-| Parameter | Type | Description | Example |
-|-----------|------|-------------|---------|
-| year | int | Year (YYYY) | 2024 |
-| week | int | Week number (1-52) | 45 |
-
-**Example:**
-```bash
-curl http://localhost:8888/api/boxoffice/week/2024-45
-```
-
-### List All Weeks
-
-Get a list of all tracked weeks.
-
-```http
-GET /api/boxoffice/weeks
-```
-
-**Query Parameters:**
-| Parameter | Type | Description | Default |
-|-----------|------|-------------|---------|
-| limit | int | Max results | 52 |
-| offset | int | Skip results | 0 |
-| sort | string | Sort order | desc |
-
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "weeks": [
-      {
-        "week": "2024-45",
-        "date_range": "November 4-10, 2024",
-        "movie_count": 10,
-        "total_revenue": 425000000
-      }
-    ],
-    "total": 45,
-    "limit": 52,
-    "offset": 0
-  }
-}
-```
-
-### Trigger Update
-
-Manually trigger box office data fetch.
-
-```http
-POST /api/boxoffice/update
-```
-
-**Request Body (optional):**
-```json
-{
-  "week": "2024-45",
-  "force": true
-}
-```
-
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "task_id": "abc-123-def",
-    "status": "running",
-    "message": "Update started for week 2024-45"
-  }
-}
-```
-
-## 🎥 Movie Management Endpoints
-
-### Add Movie to Radarr
-
-Add a movie to your Radarr library.
-
-```http
-POST /api/movies/add
-```
-
-**Request Body:**
-```json
-{
-  "tmdb_id": 505642,
-  "quality_profile_id": 4,
-  "root_folder_path": "/movies",
-  "search_on_add": true,
-  "monitor": true
-}
-```
-
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "id": 123,
-    "title": "Black Panther: Wakanda Forever",
-    "year": 2022,
-    "tmdb_id": 505642,
-    "radarr_id": 456,
-    "status": "added",
-    "quality_profile": "HD-1080p",
-    "root_folder": "/movies"
-  }
-}
-```
-
-### Search Movie in TMDB
-
-Search for a movie in TMDB via Radarr.
-
-```http
-GET /api/movies/search
-```
-
-**Query Parameters:**
-| Parameter | Type | Description | Required |
-|-----------|------|-------------|----------|
-| query | string | Movie title | Yes |
-| year | int | Release year | No |
-
-**Example:**
-```bash
-curl "http://localhost:8888/api/movies/search?query=Black%20Panther&year=2022"
-```
-
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "results": [
-      {
-        "tmdb_id": 505642,
-        "title": "Black Panther: Wakanda Forever",
-        "year": 2022,
-        "overview": "Queen Ramonda, Shuri, M'Baku...",
-        "poster_url": "https://image.tmdb.org/...",
-        "genres": ["Action", "Adventure"],
-        "in_radarr": false
-      }
-    ]
-  }
-}
-```
-
-### Get Movie Status
-
-Check a movie's status in Radarr.
-
-```http
-GET /api/movies/status/{tmdb_id}
-```
-
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "tmdb_id": 505642,
-    "in_radarr": true,
-    "radarr_id": 456,
-    "title": "Black Panther: Wakanda Forever",
-    "status": "downloaded",
-    "quality": "Bluray-1080p",
-    "size_on_disk": 15000000000,
-    "has_file": true
-  }
-}
-```
-
-### Upgrade Movie Quality
-
-Change a movie's quality profile.
-
-```http
-PUT /api/movies/{radarr_id}/upgrade
-```
-
-**Request Body:**
-```json
-{
-  "quality_profile_id": 6,
-  "search_on_upgrade": true
-}
-```
-
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "radarr_id": 456,
-    "title": "Black Panther: Wakanda Forever",
-    "old_profile": "HD-1080p",
-    "new_profile": "Ultra-HD",
-    "search_triggered": true
-  }
-}
-```
-
-### Delete Movie
-
-Remove a movie from Radarr.
-
-```http
-DELETE /api/movies/{radarr_id}
-```
-
-**Query Parameters:**
-| Parameter | Type | Description | Default |
-|-----------|------|-------------|---------|
-| delete_files | bool | Delete files | false |
-| add_exclusion | bool | Add to exclusion list | false |
-
-**Response:**
-```json
-{
-  "status": "success",
-  "message": "Movie deleted successfully"
-}
-```
-
-## ⚙️ Configuration Endpoints
-
-### Get Configuration
-
-Retrieve current Boxarr configuration.
-
+### Get Configuration (summary)
 ```http
 GET /api/config
 ```
-
-**Response:**
+Response:
 ```json
 {
-  "status": "success",
-  "data": {
-    "radarr": {
-      "url": "http://radarr:7878",
-      "connected": true
-    },
-    "auto_add": {
-      "enabled": true,
-      "filters": {...}
-    },
-    "scheduler": {
-      "enabled": true,
-      "cron": "0 23 * * 2"
-    },
-    "genre_folders": {
-      "enabled": true,
-      "rules": [...]
-    }
-  }
+  "radarr_url": "http://radarr:7878",
+  "radarr_api_key": "***",
+  "radarr_configured": true,
+  "scheduler_enabled": true,
+  "auto_add": false
 }
 ```
 
-### Update Configuration
-
-Update Boxarr settings.
-
+### Get Root Folder Mapping
 ```http
-PUT /api/config
+GET /api/config/root-folders
 ```
-
-**Request Body:**
+Response:
 ```json
 {
-  "auto_add": {
+  "default_root_folder": "/movies",
+  "config": {
     "enabled": true,
-    "top_limit": 5
-  },
-  "scheduler": {
-    "cron": "0 22 * * 2"
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "status": "success",
-  "message": "Configuration updated",
-  "data": {
-    "restart_required": false
+    "mappings": [
+      { "genres": ["Horror"], "root_folder": "/movies/scary", "priority": 0 }
+    ]
   }
 }
 ```
 
 ### Test Radarr Connection
-
-Verify Radarr connectivity.
-
 ```http
 POST /api/config/test
 ```
-
-**Request Body:**
+Request:
+```json
+{ "url": "http://radarr:7878", "api_key": "your-api-key" }
+```
+Response (success):
 ```json
 {
-  "url": "http://radarr:7878",
-  "api_key": "your-api-key"
+  "success": true,
+  "message": "Connected successfully!",
+  "version": "4.7.0",
+  "profiles": [{"id": 1, "name": "HD-1080p"}],
+  "root_folders": [{"path": "/movies", "freeSpace": 123456789}]
 }
 ```
 
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "connected": true,
-    "version": "4.7.5.7809",
-    "quality_profiles": [...],
-    "root_folders": [...]
-  }
-}
-```
-
-## 📅 Scheduler Endpoints
-
-### Get Scheduler Status
-
-Check scheduler status and next run time.
-
+### Save Configuration
 ```http
-GET /api/scheduler/status
+POST /api/config/save
 ```
-
-**Response:**
+Selected fields (full set supported by the app’s settings):
 ```json
 {
-  "status": "success",
-  "data": {
+  "radarr_url": "http://radarr:7878",
+  "radarr_api_key": "...",
+  "radarr_root_folder": "/movies",
+  "radarr_quality_profile_default": "HD-1080p",
+  "radarr_quality_profile_upgrade": "Ultra-HD",
+  "radarr_root_folder_config": {
     "enabled": true,
-    "running": false,
-    "cron": "0 23 * * 2",
-    "next_run": "2024-11-12T23:00:00Z",
-    "last_run": "2024-11-05T23:00:00Z",
-    "last_status": "success"
+    "mappings": [
+      {"genres": ["Horror"], "root_folder": "/movies/scary", "priority": 0}
+    ]
+  },
+  "boxarr_scheduler_enabled": true,
+  "boxarr_scheduler_cron": "0 23 * * 2",
+  "boxarr_features_auto_add": false,
+  "boxarr_features_quality_upgrade": true,
+  "boxarr_features_auto_add_limit": 10,
+  "boxarr_features_auto_add_genre_filter_enabled": false,
+  "boxarr_features_auto_add_genre_filter_mode": "blacklist",
+  "boxarr_features_auto_add_genre_whitelist": [],
+  "boxarr_features_auto_add_genre_blacklist": [],
+  "boxarr_features_auto_add_rating_filter_enabled": false,
+  "boxarr_features_auto_add_rating_whitelist": [],
+  "boxarr_features_auto_add_ignore_rereleases": false,
+  "boxarr_ui_theme": "light"
+}
+```
+Response:
+```json
+{ "success": true, "message": "Configuration saved successfully!" }
+```
+
+### Check for Update
+```http
+GET /api/config/check-update
+```
+Response (example):
+```json
+{
+  "update_available": false,
+  "current_version": "1.2.0",
+  "latest_version": "1.2.0",
+  "changelog_url": null,
+  "release_url": "https://github.com/iongpt/boxarr/releases/tag/v1.2.0",
+  "release_name": "v1.2.0",
+  "published_at": "2025-08-30T00:00:00Z"
+}
+```
+
+---
+
+## Box Office
+
+### Current Week (with Radarr matching when configured)
+```http
+GET /api/boxoffice/current
+```
+Response (array):
+```json
+[
+  {
+    "rank": 1,
+    "title": "Example Movie",
+    "weekend_gross": 180000000,
+    "total_gross": 180000000,
+    "weeks_in_release": 1,
+    "is_new_release": true,
+    "radarr_id": 123,
+    "radarr_status": "released",
+    "radarr_has_file": false,
+    "match_confidence": 0.96
   }
-}
+]
 ```
 
-### Start Scheduler
-
-Enable the scheduler.
-
+### Historical Week
 ```http
-POST /api/scheduler/start
+GET /api/boxoffice/history/{year}/W{week}
 ```
-
-**Response:**
+Example:
+```
+GET /api/boxoffice/history/2024/W45
+```
+Response (array):
 ```json
-{
-  "status": "success",
-  "message": "Scheduler started"
-}
+[
+  { "rank": 1, "title": "Example Movie", "weekend_gross": 100000000, "total_gross": 100000000 }
+]
 ```
 
-### Stop Scheduler
+---
 
-Disable the scheduler.
+## Weeks & Widget
 
+### List Available Weeks
 ```http
-POST /api/scheduler/stop
+GET /api/weeks
 ```
-
-**Response:**
+Response (array of week metadata):
 ```json
-{
-  "status": "success",
-  "message": "Scheduler stopped"
-}
-```
-
-### Run Now
-
-Trigger immediate execution.
-
-```http
-POST /api/scheduler/run
-```
-
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "task_id": "xyz-789",
-    "status": "running"
+[
+  {
+    "year": 2024,
+    "week": 45,
+    "filename": "2024W45.html",
+    "date_range": "Nov 04 - Nov 10, 2024",
+    "movie_count": 10,
+    "matched_count": 6,
+    "has_data": true,
+    "timestamp_str": "2024-11-10 23:05"
   }
-}
+]
 ```
 
-## 🗂️ Genre Folder Endpoints
-
-### Get Genre Rules
-
-Retrieve genre-based folder rules.
-
+### Delete a Week’s Files
 ```http
-GET /api/genre-folders/rules
+DELETE /api/weeks/{year}/W{week}/delete
 ```
-
-**Response:**
+Response:
 ```json
-{
-  "status": "success",
-  "data": {
-    "enabled": true,
-    "rules": [
-      {
-        "id": 1,
-        "genres": ["Horror", "Thriller"],
-        "path": "/movies/scary",
-        "priority": 0
-      }
-    ],
-    "default_path": "/movies/general"
-  }
-}
+{ "success": true, "message": "Deleted week 2024W45" }
 ```
 
-### Add Genre Rule
-
-Create a new genre folder rule.
-
+### Widget (embeddable)
 ```http
-POST /api/genre-folders/rules
+GET /api/widget            # returns HTML snippet
+GET /api/widget/json       # returns JSON data
 ```
-
-**Request Body:**
+Widget JSON:
 ```json
 {
-  "genres": ["Action", "Adventure"],
-  "path": "/movies/action",
-  "priority": 1
+  "current_week": 45,
+  "current_year": 2024,
+  "movies": [ {"rank": 1, "title": "Example", "gross": 100000000} ]
 }
 ```
 
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "id": 2,
-    "genres": ["Action", "Adventure"],
-    "path": "/movies/action",
-    "priority": 1
-  }
-}
-```
+---
 
-### Test Genre Rules
+## Movies
 
-Test which folder a movie would use.
-
+### Get Movie Details
 ```http
-POST /api/genre-folders/test
+GET /api/movies/{movie_id}
 ```
-
-**Request Body:**
+Response:
 ```json
 {
-  "genres": ["Horror", "Comedy"]
+  "id": 123,
+  "title": "Example Movie",
+  "year": 2024,
+  "status": "released",
+  "has_file": false,
+  "quality_profile": 4,
+  "monitored": true,
+  "overview": "...",
+  "runtime": 120,
+  "imdb_id": "tt1234567",
+  "tmdb_id": 505642
 }
 ```
 
-**Response:**
-```json
-{
-  "status": "success",
-  "data": {
-    "matched_rule": {
-      "id": 1,
-      "genres": ["Horror", "Thriller"],
-      "path": "/movies/scary"
-    },
-    "selected_path": "/movies/scary",
-    "reason": "Matched genre: Horror"
-  }
-}
-```
-
-## 📊 Statistics Endpoints
-
-### Get Statistics
-
-Retrieve Boxarr statistics.
-
+### Get Status for Multiple Movies
 ```http
-GET /api/stats
+POST /api/movies/status
 ```
-
-**Response:**
+Request:
+```json
+{ "movie_ids": [123, 456, null] }
+```
+Response:
 ```json
 {
-  "status": "success",
-  "data": {
-    "total_weeks": 45,
-    "total_movies_tracked": 450,
-    "movies_in_radarr": 320,
-    "movies_downloaded": 280,
-    "success_rate": 0.71,
-    "storage_used": 2500000000000,
-    "most_common_quality": "HD-1080p",
-    "genre_distribution": {
-      "Action": 120,
-      "Comedy": 80,
-      "Drama": 100
+  "statuses": {
+    "123": {
+      "id": 123,
+      "status": "Downloaded",
+      "has_file": true,
+      "quality_profile_name": "HD-1080p",
+      "status_icon": "✅",
+      "status_color": "#48bb78",
+      "can_upgrade": false
     }
   }
 }
 ```
 
-## 🔧 System Endpoints
-
-### Health Check
-
-Simple health check endpoint.
-
+### Upgrade Movie Quality
 ```http
-GET /api/health
+POST /api/movies/{movie_id}/upgrade
+```
+Response:
+```json
+{ "success": true, "message": "Quality profile updated successfully", "new_profile": "Ultra-HD" }
 ```
 
-**Response:**
+### Add Movie to Radarr
+```http
+POST /api/movies/add
+```
+Request (supports either title or movie_title; optional tmdb_id):
+```json
+{ "title": "Example Movie", "tmdb_id": 505642 }
+```
+Response (success):
+```json
+{ "success": true, "message": "Added 'Example Movie' to Radarr", "movie_id": 789 }
+```
+
+### Root Folder Helpers
+```http
+GET  /api/movies/root-folders/available
+POST /api/movies/root-folders/suggest
+```
+Suggest request body:
+```json
+["Action", "Comedy"]
+```
+Suggest response:
+```json
+{ "suggested": "/movies/action", "default": "/movies", "reason": "genre_mapping" }
+```
+
+---
+
+## Scheduler
+
+### Status
+```http
+GET /api/scheduler/status
+```
+Response (example):
 ```json
 {
-  "status": "healthy",
-  "version": "1.2.0",
-  "uptime": 86400
+  "enabled": true,
+  "running": true,
+  "cron_expression": "0 23 * * 2",
+  "timezone": "America/New_York",
+  "next_run_time": "2025-09-09T23:00:00-04:00",
+  "time_until_next": { "days": 1, "hours": 3, "minutes": 10, "total_hours": 27.2 },
+  "last_run": { "timestamp": "2025-09-03T23:00:01-04:00", "success": true, "matched_count": 6, "total_count": 10 },
+  "jobs": [ { "id": "box_office_update", "name": "Box Office Update", "next_run_time": "...", "pending": false } ],
+  "auto_add_enabled": false
 }
 ```
 
-### Get Logs
-
-Retrieve application logs.
-
+### Trigger Update (manual run)
 ```http
-GET /api/logs
+POST /api/scheduler/trigger
+```
+Response:
+```json
+{ "success": true, "message": "Box office update completed", "movies_found": 10, "movies_added": 2 }
 ```
 
-**Query Parameters:**
-| Parameter | Type | Description | Default |
-|-----------|------|-------------|---------|
-| level | string | Log level filter | all |
-| lines | int | Number of lines | 100 |
-| since | string | ISO timestamp | - |
+### Reload Scheduler (apply current cron)
+```http
+POST /api/scheduler/reload
+```
+Response:
+```json
+{ "success": true, "message": "Scheduler reloaded with cron: 0 23 * * 2", "next_run": "...", "cron": "0 23 * * 2" }
+```
 
-**Response:**
+### History
+```http
+GET /api/scheduler/history
+```
+Response:
+```json
+{ "runs": [ { "timestamp": "2025-09-03T23:00:01Z", "week": "202435", "success": true, "movies_found": 10, "movies_added": 2 } ] }
+```
+
+### Update a Specific Historical Week
+```http
+POST /api/scheduler/update-week
+```
+Request:
+```json
+{ "year": 2024, "week": 45 }
+```
+Response:
+```json
+{ "success": true, "message": "Updated week 2024W45", "movies_found": 10, "movies_added": 1 }
+```
+
+---
+
+## Admin
+
+### Check Missing Metadata
+```http
+GET /api/admin/check-missing-metadata
+```
+Response:
 ```json
 {
-  "status": "success",
-  "data": {
-    "logs": [
-      {
-        "timestamp": "2024-11-10T12:00:00Z",
-        "level": "INFO",
-        "message": "Scheduler started",
-        "module": "scheduler"
-      }
-    ]
-  }
+  "has_issues": true,
+  "total_weeks": 40,
+  "weeks_with_issues": 5,
+  "total_movies": 400,
+  "unique_movies_missing_data": 8,
+  "movies_missing_data": 12,
+  "sample_movies": ["Example A", "Example B"]
 }
 ```
 
-## 🔌 Webhook Events
-
-Boxarr can send webhooks for events (future feature):
-
-### Event Types
-
-| Event | Description | Payload |
-|-------|-------------|---------|
-| `movie.added` | Movie added to Radarr | Movie details |
-| `movie.downloaded` | Movie download complete | Movie details |
-| `update.complete` | Box office update done | Week summary |
-| `error.occurred` | Error during operation | Error details |
-
-### Webhook Format
-
-```json
-{
-  "event": "movie.added",
-  "timestamp": "2024-11-10T12:00:00Z",
-  "data": {
-    "tmdb_id": 505642,
-    "title": "Black Panther: Wakanda Forever",
-    "quality_profile": "HD-1080p"
-  }
-}
-```
-
-## 🔐 Authentication (Future)
-
-Future versions will support API authentication:
-
-### API Key Authentication
-
+### Repair Missing Metadata (SSE stream)
 ```http
-GET /api/movies
-Authorization: Bearer your-api-key-here
+POST /api/admin/repair-missing-metadata
 ```
-
-### Rate Limiting
-
-Future implementation:
-- 100 requests per minute
-- 1000 requests per hour
-
-## 📝 Code Examples
-
-### Python
-
-```python
-import requests
-
-# Base configuration
-API_URL = "http://localhost:8888/api"
-
-# Get current box office
-response = requests.get(f"{API_URL}/boxoffice/current")
-data = response.json()
-
-for movie in data["data"]["movies"]:
-    print(f"{movie['rank']}. {movie['title']}")
-    
-# Add movie to Radarr
-movie_data = {
-    "tmdb_id": 505642,
-    "quality_profile_id": 4,
-    "root_folder_path": "/movies",
-    "search_on_add": True
-}
-
-response = requests.post(
-    f"{API_URL}/movies/add",
-    json=movie_data
-)
-print(response.json())
+Request:
+```json
+{ "dry_run": false, "rate_limit_delay": 250 }
 ```
+Server-Sent Events: the response is a text/event-stream; each event line starts with `data: { ... }\n\n` and includes stages like `scanning`, `fetching`, `updating`, and `complete`.
 
-### JavaScript
+---
 
-```javascript
-// Fetch current box office
-async function getCurrentBoxOffice() {
-  const response = await fetch('http://localhost:8888/api/boxoffice/current');
-  const data = await response.json();
-  return data.data.movies;
-}
-
-// Add movie to Radarr
-async function addMovie(tmdbId) {
-  const response = await fetch('http://localhost:8888/api/movies/add', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      tmdb_id: tmdbId,
-      quality_profile_id: 4,
-      root_folder_path: '/movies',
-      search_on_add: true
-    })
-  });
-  return response.json();
-}
-```
-
-### Bash/cURL
+## Examples
 
 ```bash
-# Get current box office
+# Health
+curl http://localhost:8888/api/health | jq .
+
+# Current box office (array)
 curl http://localhost:8888/api/boxoffice/current | jq .
 
-# Add movie to Radarr
-curl -X POST http://localhost:8888/api/movies/add \
-  -H "Content-Type: application/json" \
-  -d '{
-    "tmdb_id": 505642,
-    "quality_profile_id": 4,
-    "root_folder_path": "/movies",
-    "search_on_add": true
-  }'
-
-# Trigger update
-curl -X POST http://localhost:8888/api/boxoffice/update
+# Trigger an update
+curl -X POST http://localhost:8888/api/scheduler/trigger | jq .
 
 # Test Radarr connection
 curl -X POST http://localhost:8888/api/config/test \
   -H "Content-Type: application/json" \
-  -d '{
-    "url": "http://radarr:7878",
-    "api_key": "your-api-key"
-  }'
+  -d '{"url":"http://radarr:7878","api_key":"YOUR_KEY"}' | jq .
 ```
-
-## 🔄 Pagination
-
-List endpoints support pagination:
-
-```http
-GET /api/boxoffice/weeks?limit=10&offset=20
-```
-
-**Pagination Response:**
-```json
-{
-  "data": [...],
-  "pagination": {
-    "total": 100,
-    "limit": 10,
-    "offset": 20,
-    "has_next": true,
-    "has_prev": true
-  }
-}
-```
-
-## 🎯 Best Practices
-
-### Error Handling
-
-Always check the status field:
-
-```python
-response = requests.get(f"{API_URL}/movies/status/505642")
-data = response.json()
-
-if data["status"] == "error":
-    print(f"Error: {data['error']['message']}")
-else:
-    # Process successful response
-    movie = data["data"]
-```
-
-### Rate Limiting
-
-Implement client-side rate limiting:
-
-```python
-import time
-
-def rate_limited_request(url, delay=1):
-    response = requests.get(url)
-    time.sleep(delay)  # Wait between requests
-    return response
-```
-
-### Caching
-
-Cache responses when appropriate:
-
-```javascript
-const cache = new Map();
-
-async function getCachedBoxOffice() {
-  const cacheKey = 'boxoffice-current';
-  
-  if (cache.has(cacheKey)) {
-    const cached = cache.get(cacheKey);
-    if (Date.now() - cached.timestamp < 300000) { // 5 minutes
-      return cached.data;
-    }
-  }
-  
-  const response = await fetch('/api/boxoffice/current');
-  const data = await response.json();
-  
-  cache.set(cacheKey, {
-    data: data,
-    timestamp: Date.now()
-  });
-  
-  return data;
-}
-```
-
-## 🆘 API Support
-
-- **Documentation**: `http://your-server:8888/api/docs`
-- **Issues**: [GitHub Issues](https://github.com/iongpt/boxarr/issues)
-- **Examples**: [API Examples](https://github.com/iongpt/boxarr/tree/main/examples)
 
 ---
 
 [← FAQ](FAQ) | [Home](Home)
+
