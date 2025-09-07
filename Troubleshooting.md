@@ -10,7 +10,7 @@ First, verify Boxarr's health:
 
 ```bash
 # Check if running
-curl http://localhost:8888/health
+curl http://localhost:8888/api/health
 
 # View logs
 docker logs boxarr -f --tail 100
@@ -19,23 +19,15 @@ docker logs boxarr -f --tail 100
 docker ps | grep boxarr
 ```
 
-![System Status](screenshots/system-status.png)
+ 
 
 ### Enable Debug Logging
 
-For detailed diagnostics:
-
-1. Go to **Settings → Logging**
-2. Set level to **DEBUG**
-3. Save and restart
-4. Reproduce the issue
-5. Check logs at `/config/logs/boxarr.log`
+For detailed diagnostics, set `LOG_LEVEL=DEBUG` in the container environment (or set `log_level: "DEBUG"` in `/config/local.yaml`), restart, reproduce the issue, and check `/config/logs/boxarr.log`.
 
 ## 🔌 Connection Issues
 
 ### Cannot Connect to Radarr
-
-![Connection Error](screenshots/connection-error.png)
 
 #### Symptoms
 - "Connection refused" error
@@ -52,11 +44,8 @@ curl http://radarr-ip:7878/api/v3/system/status?apikey=YOUR_API_KEY
 
 **2. Check network connectivity:**
 ```bash
-# From Boxarr container
-docker exec boxarr ping radarr-hostname
-
-# Test connection
-docker exec boxarr curl http://radarr:7878
+# From Boxarr container (if curl is available)
+docker exec boxarr curl -sS http://radarr:7878 | head -c 200 || true
 ```
 
 **3. Docker networking issues:**
@@ -69,7 +58,7 @@ radarr:
 **4. Firewall/Security:**
 - Check firewall rules
 - Verify API key permissions
-- Disable SSL verification temporarily
+- If Radarr uses a self-signed HTTPS certificate, prefer HTTP internally or install a trusted cert on Radarr/reverse proxy (Boxarr does not expose a verify_ssl toggle).
 
 ### API Key Issues
 
@@ -97,8 +86,6 @@ radarr:
 
 ### No Current Week Data
 
-![No Data Available](screenshots/no-data.png)
-
 #### Causes
 - It's early in the week (data updates Tuesday)
 - Box Office Mojo is down
@@ -107,7 +94,8 @@ radarr:
 #### Solutions
 
 1. **Trigger manual update:**
-   - Settings → Scheduler → Run Now
+   - Setup (/setup) → Scheduler Debug → Trigger Now
+   - Or via API: `POST /api/scheduler/trigger`
 
 2. **Check data source:**
    ```bash
@@ -115,13 +103,11 @@ radarr:
    ```
 
 3. **Verify scheduler:**
-   - Check if enabled
-   - Verify cron expression
-   - Check timezone settings
+   - Check if enabled (Setup → Enable Automatic Updates)
+   - Verify cron expression (default: `0 23 * * 2`)
+   - Timezone: set `boxarr.scheduler.timezone` in `/config/local.yaml` or env `BOXARR_SCHEDULER_TIMEZONE` (default `America/New_York`).
 
 ### Movies Not Matching
-
-![Matching Issues](screenshots/matching-issues.png)
 
 #### Common Mismatches
 
@@ -138,16 +124,31 @@ radarr:
    - Search TMDB
    - Select correct movie
 
-2. **Update matcher rules:**
-   ```python
-   # Add custom mappings in config
-   title_mappings:
-     "F9: The Fast Saga": "Fast & Furious 9"
+2. **Add the movie manually in Radarr if needed**, then refresh the week:
+   ```bash
+   curl -X POST http://localhost:8888/api/scheduler/update-week \
+     -H 'Content-Type: application/json' \
+     -d '{"year": 2024, "week": 45}'
    ```
 
 3. **Check logs for details:**
    ```bash
    grep "Matching failed" /config/logs/boxarr.log
+   ```
+
+### Missing Posters/TMDB IDs in Older Weeks
+
+If some entries in historical weeks lack posters or TMDB IDs:
+
+1. Preview the issue:
+   ```bash
+   curl http://localhost:8888/api/admin/check-missing-metadata | jq .
+   ```
+2. Repair (Server‑Sent Events stream):
+   ```bash
+   curl -N -X POST http://localhost:8888/api/admin/repair-missing-metadata \
+     -H 'Content-Type: application/json' \
+     -d '{"dry_run": false, "rate_limit_delay": 250}'
    ```
 
 ## 🎬 Movie Management Issues
@@ -157,7 +158,7 @@ radarr:
 #### Auto-Add Not Working
 
 1. **Verify auto-add is enabled:**
-   - Settings → Auto-Add → Enable
+   - Setup (/setup) → Auto-Add → Enable
 
 2. **Check filters:**
    - Genre filters might be excluding movies
@@ -178,8 +179,6 @@ radarr:
 4. **Check browser console for errors**
 
 ### Quality Upgrade Issues
-
-![Upgrade Failed](screenshots/upgrade-failed.png)
 
 #### Upgrade Not Available
 
@@ -206,21 +205,17 @@ radarr:
 
 #### Diagnosis
 
-1. **Enable debug logging:**
-   ```yaml
-   options:
-     log_decisions: true
-   ```
-
-2. **Check rule evaluation:**
+1. **Check rule evaluation (logs):**
    ```bash
-   grep "Genre folder decision" /config/logs/boxarr.log
+   egrep -i "genre-mapped root folder|Using default root folder" /config/logs/boxarr.log
    ```
 
-3. **Test rules:**
-   - Settings → Advanced → Test Rules
-   - Enter movie genres
-   - See matched folder
+2. **Test a suggestion (API):**
+   ```bash
+   curl -X POST http://localhost:8888/api/movies/root-folders/suggest \
+     -H 'Content-Type: application/json' \
+     -d '["Action", "Comedy"]'
+   ```
 
 #### Common Issues
 
@@ -251,8 +246,6 @@ radarr:
 
 ### Scheduler Not Running
 
-![Scheduler Stopped](screenshots/scheduler-stopped.png)
-
 #### Check Status
 
 ```bash
@@ -275,9 +268,9 @@ grep "Scheduler" /config/logs/boxarr.log
    ```
 
 3. **Restart application:**
-   ```bash
-   docker restart boxarr
-   ```
+  ```bash
+  docker restart boxarr
+  ```
 
 ### Wrong Execution Time
 
@@ -286,11 +279,14 @@ grep "Scheduler" /config/logs/boxarr.log
    docker exec boxarr date
    ```
 
-2. **Set correct timezone:**
-   ```yaml
-   environment:
-     - TZ=America/New_York
-   ```
+2. **Set scheduler timezone (not via TZ):**
+   - In `/config/local.yaml`:
+     ```yaml
+     boxarr:
+       scheduler:
+         timezone: America/Los_Angeles
+     ```
+   - Or set `BOXARR_SCHEDULER_TIMEZONE=America/Los_Angeles` and restart.
 
 3. **Verify in logs:**
    ```bash
@@ -324,14 +320,11 @@ docker run -p 8889:8888 ...
 #### Permission Issues
 
 ```bash
-# Set correct ownership
+# Set correct ownership for bind-mounted config directory
 chown -R 1000:1000 /path/to/config
-
-# Or use PUID/PGID
-environment:
-  - PUID=1000
-  - PGID=1000
 ```
+
+Ensure the directory is writable by the container’s user. (PUID/PGID env vars are not used by the official image.)
 
 ### Container Crashes
 
@@ -357,8 +350,6 @@ environment:
 
 ### Page Not Loading
 
-![Page Error](screenshots/page-error.png)
-
 #### Browser Console Errors
 
 1. **Open Developer Tools** (F12)
@@ -378,52 +369,39 @@ environment:
 2. **Check base URL:** Ensure correct if using reverse proxy
 3. **Verify static files:** Check `/static/` accessibility
 
-## 🔐 Security Issues
+## 🔐 Security Notes
 
-### Unauthorized Access
+Boxarr does not currently include built‑in authentication. To restrict access:
 
-1. **Enable authentication:**
-   ```yaml
-   security:
-     auth_enabled: true
-     username: admin
-     password: secure-password
-   ```
+1. **Use a reverse proxy** (nginx/Traefik/Caddy) to add Basic Auth or SSO.
+2. **Restrict network access** (bind to private interfaces, firewall rules).
 
-2. **Check firewall:**
-   ```bash
-   ufw status
-   iptables -L
-   ```
-
-3. **Use reverse proxy:** Add authentication layer
+Firewall checks:
+  ```bash
+  ufw status
+  iptables -L
+  ```
 
 ### SSL Certificate Errors
-
-1. **Self-signed certificates:**
-   ```yaml
-   radarr:
-     verify_ssl: false
-   ```
-
-2. **Add CA certificate:**
-   ```bash
-   docker cp ca-cert.pem boxarr:/usr/local/share/ca-certificates/
-   docker exec boxarr update-ca-certificates
-   ```
+- For internal connections to Radarr, prefer HTTP or a trusted HTTPS certificate.
+- If you must trust a private CA, install it into the container’s trust store (advanced; base image dependent) or terminate TLS at your reverse proxy with a trusted cert.
 
 ## 📝 Configuration Issues
 
 ### Settings Not Saving
 
 1. **Check permissions:**
-   ```bash
-   ls -la /config/config.yaml
-   ```
+  ```bash
+  ls -la /config/local.yaml
+  ```
 
 2. **Verify YAML syntax:**
    ```bash
-   python -m yaml /config/config.yaml
+   docker exec boxarr python - <<'PY'
+   import yaml,sys
+   yaml.safe_load(open('/config/local.yaml'))
+   print('OK')
+   PY
    ```
 
 3. **Check disk space:**
@@ -436,14 +414,14 @@ environment:
 If configuration is corrupted:
 
 1. **Backup current:**
-   ```bash
-   cp /config/config.yaml /config/config.backup
-   ```
+  ```bash
+  cp /config/local.yaml /config/local.yaml.bak
+  ```
 
 2. **Reset to default:**
-   ```bash
-   docker exec boxarr python -m src.utils.reset_config
-   ```
+   - Stop Boxarr
+   - Delete `/config/local.yaml`
+   - Start Boxarr and re-run setup at `/setup`
 
 3. **Reconfigure:** Use web UI setup wizard
 
@@ -452,21 +430,21 @@ If configuration is corrupted:
 ### Update Failed
 
 1. **Pull latest image:**
-   ```bash
-   docker pull ghcr.io/iongpt/boxarr:latest
-   ```
+  ```bash
+  docker pull ghcr.io/iongpt/boxarr:latest
+  ```
 
-2. **Check version:**
+2. **Check running version:**
    ```bash
-   docker exec boxarr cat /app/version.txt
+   curl http://localhost:8888/api/health | jq .version
    ```
 
 3. **Force recreate:**
    ```bash
-   docker-compose up -d --force-recreate
+   docker compose up -d --force-recreate
    ```
 
-## 📊 Performance Issues
+## 📈 Performance Notes
 
 ### Slow Response Times
 
@@ -476,32 +454,17 @@ If configuration is corrupted:
    htop
    ```
 
-2. **Optimize database:**
+2. **Reduce historical scan cost:**
    ```bash
-   # Clear old data
+   # Optionally remove very old weekly pages to speed up scans
    rm /config/weekly_pages/2023*.json
    ```
 
-3. **Reduce logging:**
-   ```yaml
-   logging:
-     level: "WARNING"
-   ```
+3. **Reduce logging:** set `LOG_LEVEL=WARNING` and restart.
 
 ### High Memory Usage
-
-1. **Limit cache:**
-   ```yaml
-   performance:
-     cache_ttl: 1800
-     max_cache_size: 100
-   ```
-
-2. **Reduce workers:**
-   ```yaml
-   performance:
-     max_workers: 2
-   ```
+- Limit the number of concurrent dashboard tabs and/or lower page size.
+- Consider removing very old weekly pages if you have thousands of files.
 
 ## 🆘 Getting Additional Help
 
@@ -515,7 +478,7 @@ docker exec boxarr sh -c '
   echo "=== Python Version ===" >> /tmp/debug.txt
   python --version >> /tmp/debug.txt
   echo "=== Config ===" >> /tmp/debug.txt
-  cat /config/config.yaml | sed "s/api_key:.*/api_key: REDACTED/" >> /tmp/debug.txt
+  cat /config/local.yaml | sed "s/api_key:.*/api_key: REDACTED/" >> /tmp/debug.txt
   echo "=== Recent Logs ===" >> /tmp/debug.txt
   tail -n 100 /config/logs/boxarr.log >> /tmp/debug.txt
 '
@@ -537,8 +500,7 @@ When reporting issues, include:
 
 - [GitHub Discussions](https://github.com/iongpt/boxarr/discussions)
 - [Issue Tracker](https://github.com/iongpt/boxarr/issues)
-- [Discord Server](https://discord.gg/boxarr)
 
 ---
 
-[← Advanced Setup](Advanced-Setup) | [Home](Home) | [FAQ →](FAQ)
+[Home](Home) | [FAQ →](FAQ)
