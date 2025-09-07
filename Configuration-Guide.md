@@ -224,22 +224,13 @@ Organize movies into different folders based on genre.
 - **Purpose**: Automatically sort movies by genre
 - **When Enabled**: Movies placed in genre-specific folders
 
-### How to Configure
-1. Enable the checkbox
-2. Define rules for each genre
-3. Set folder paths for each rule
-4. Specify priority order
-
-### Rule Structure
+### Quick Overview
 - **Genres**: List of genres to match
-- **Path**: Folder path for matched movies
+- **Path**: Folder path for matched movies  
 - **Priority**: Order of evaluation (0 = highest)
+- **Example**: Horror, Thriller → `/movies/scary`
 
-### Example Configuration
-- Horror, Thriller → `/movies/scary`
-- Animation, Family → `/movies/family`
-- Action, Adventure → `/movies/action`
-- Default → `/movies/general`
+For detailed configuration instructions, examples, and best practices, see the **[Genre-Based Root Folders](Genre-Based-Root-Folders)** documentation page.
 
 ## Active Rules
 
