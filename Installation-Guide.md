@@ -50,7 +50,7 @@ services:
       - PGID=1000            # Optional: Set group ID
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8888/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8888/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -297,7 +297,7 @@ After installation, verify Boxarr is running correctly:
 
 3. **Test the health endpoint:**
    ```bash
-   curl http://localhost:8888/health
+   curl http://localhost:8888/api/health
    ```
 
 ## 🆘 Installation Troubleshooting
