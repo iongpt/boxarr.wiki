@@ -115,6 +115,8 @@ Common reasons:
 3. **Special characters** or punctuation differences
 4. **Sequel numbering** (Roman numerals vs numbers)
 
+> **Note:** Boxarr first tries to match by **IMDb ID** (extracted from Box Office Mojo release pages) for highest confidence, then falls back to title-based matching.
+
 **Solution**: Use manual add button for mismatched movies.
 
 ### Can I exclude certain genres?
@@ -140,6 +142,8 @@ Enable Genre-Based Root Folders:
 Check these settings:
 
 - ✅ Auto-add is enabled
+- ✅ Movie is not on the **ignore list**
+- ✅ **Language filter** isn't excluding the movie
 - ✅ Filters aren't too restrictive
 - ✅ Quality profile exists
 - ✅ Root folder is available
@@ -151,6 +155,19 @@ Yes:
 1. Navigate to the week you want
 2. Click **"Add to Radarr"** for any movie
 3. Or use **"Add All Missing"** button
+
+### How do I ignore a movie?
+
+Click the **Ignore** button on any movie card in the weekly view. The movie will be added to the ignore list and marked with an **IGNORED** badge. Ignored movies are automatically skipped by auto-add.
+
+### What is the ignore list?
+
+The ignore list is a per-movie exclusion list stored locally. Movies on this list:
+- Display an **IGNORED** badge on the dashboard
+- Are **skipped by auto-add** during scheduled updates
+- Can be un-ignored at any time via the API (`DELETE /api/movies/ignore/{tmdb_id}`)
+
+You can view all ignored movies via `GET /api/movies/ignore`.
 
 ## 📅 Scheduling Questions
 
@@ -170,7 +187,7 @@ Yes, in **Settings → Scheduler**:
 
 Three ways:
 1. **Settings → Run Now** button
-2. API call: `POST /api/trigger-update`
+2. API call: `POST /api/scheduler/trigger`
 3. Restart the container (if scheduler enabled)
 
 ### What happens if an update fails?
@@ -389,7 +406,9 @@ Common issues:
 
 ### Can I change the theme?
 
-Currently, Boxarr uses a fixed purple gradient theme. Theme customization is planned for future releases.
+Yes! Boxarr supports **Dark**, **Light**, and **Auto** (follows system preference) themes. Go to **Settings → UI → Theme** to switch. The default theme is Light.
+
+> **Note:** If you previously used the legacy "purple" or "blue" theme, it has been automatically migrated to Light.
 
 ### Is there a mobile app?
 
@@ -397,10 +416,11 @@ No dedicated app, but the web interface is fully responsive and works well on mo
 
 ### Can I customize the dashboard?
 
-Limited customization available:
-- Hide downloaded movies
-- Compact view mode
-- Show/hide revenue data
+Yes, several customization options are available:
+- **Cards per row** — configurable per breakpoint (mobile, tablet, desktop, 4K)
+- **Show/hide descriptions** — toggle movie descriptions on cards
+- **Hide downloaded movies** — show only missing
+- **Show/hide revenue data**
 
 ### How do I export data?
 

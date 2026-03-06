@@ -119,19 +119,21 @@ radarr:
 
 #### Solutions
 
-1. **Manual addition:**
+1. **IMDb matching:** Boxarr first tries to match by IMDb ID (extracted from Box Office Mojo release pages). If the release page is unavailable or lacks an IMDb link, matching falls back to title-based strategies.
+
+2. **Manual addition:**
    - Click "Add to Radarr"
    - Search TMDB
    - Select correct movie
 
-2. **Add the movie manually in Radarr if needed**, then refresh the week:
+3. **Add the movie manually in Radarr if needed**, then refresh the week:
    ```bash
    curl -X POST http://localhost:8888/api/scheduler/update-week \
      -H 'Content-Type: application/json' \
      -d '{"year": 2024, "week": 45}'
    ```
 
-3. **Check logs for details:**
+4. **Check logs for details:**
    ```bash
    grep "Matching failed" /config/logs/boxarr.log
    ```
@@ -164,6 +166,8 @@ If some entries in historical weeks lack posters or TMDB IDs:
    - Genre filters might be excluding movies
    - Age rating filters active
    - Top X limit too restrictive
+   - **Language filter** might be excluding non-English movies (check Settings → Filter → Language Filter)
+   - **Ignore list** — the movie may be ignored (check `GET /api/movies/ignore`)
 
 3. **Review logs:**
    ```bash
@@ -279,7 +283,7 @@ grep "Scheduler" /config/logs/boxarr.log
    docker exec boxarr date
    ```
 
-2. **Set scheduler timezone (not via TZ):**
+2. **Set scheduler timezone:**
    - In `/config/local.yaml`:
      ```yaml
      boxarr:
@@ -287,6 +291,7 @@ grep "Scheduler" /config/logs/boxarr.log
          timezone: America/Los_Angeles
      ```
    - Or set `BOXARR_SCHEDULER_TIMEZONE=America/Los_Angeles` and restart.
+   - **Fallback:** If `BOXARR_SCHEDULER_TIMEZONE` is not set, Boxarr uses the `TZ` environment variable (defaults to `America/New_York`).
 
 3. **Verify in logs:**
    ```bash

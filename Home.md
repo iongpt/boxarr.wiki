@@ -39,13 +39,12 @@ Boxarr is your automated bridge between the box office and your media library. I
 ### Advanced Topics
 - **[🔧 Reverse Proxy Setup](Reverse-Proxy-Setup)** - Run behind nginx/traefik
 - **[🔌 API Reference](API-Reference)** - REST API documentation
-- **[🐳 Docker Advanced](Docker-Advanced)** - Advanced container configs
-- **[📊 Monitoring & Logs](Monitoring-and-Logs)** - Troubleshooting tools
+- **[🐳 Docker Setup](Installation-Guide#-docker-installation-recommended)** - Container configuration
+- **[🔧 Troubleshooting](Troubleshooting)** - Diagnostics and debugging
 
 ### Help & Support
 - **[❓ FAQ](FAQ)** - Frequently asked questions
 - **[🔧 Troubleshooting](Troubleshooting)** - Common issues and solutions
-- **[💡 Tips & Tricks](Tips-and-Tricks)** - Get the most out of Boxarr
 - **[🤝 Contributing](Contributing)** - Help improve Boxarr
 
 ## 📸 Visual Tour
@@ -88,6 +87,9 @@ Boxarr is your automated bridge between the box office and your media library. I
 | **📱 Responsive UI** | Beautiful interface that works on all devices |
 | **🔄 Quality Management** | Easy quality upgrades with one-click actions |
 | **📅 Scheduled Updates** | Set it and forget it - runs on your schedule |
+| **🚫 Ignore List** | Per-movie exclusion from auto-add |
+| **🔗 IMDb Matching** | High-confidence matching via IMDb IDs from Box Office Mojo |
+| **🏷️ Auto-Tagging** | Automatically tag Boxarr-added movies in Radarr |
 | **🔌 REST API** | Full API for integration and automation |
 
 ## 📋 Prerequisites

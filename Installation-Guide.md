@@ -78,8 +78,13 @@ docker-compose logs -f boxarr
 | `TZ` | Timezone for scheduler | UTC | `America/New_York` |
 | `PUID` | User ID for file permissions | 1000 | `1001` |
 | `PGID` | Group ID for file permissions | 1000 | `1001` |
+| `PORT` | Override web interface port | 8888 | `9999` |
+| `RADARR_API_KEY` | Radarr API key (overrides config file) | _(empty)_ | `abc123...` |
+| `BOXARR_DATA_DIRECTORY` | Data storage directory | `/config` | `/data/boxarr` |
 | `BOXARR_URL_BASE` | URL base for reverse proxy | _(empty)_ | `boxarr` |
 | `BOXARR_LOG_LEVEL` | Logging verbosity | INFO | `DEBUG` |
+
+> **Note:** Environment variables take precedence over values in YAML config files. This allows you to set sensitive values (like API keys) via env vars while keeping the rest in config files.
 
 ## 🖥️ Manual Installation
 
@@ -327,8 +332,8 @@ Once Boxarr is installed and running:
 
 1. **[Complete Initial Setup](Initial-Setup)** - Connect to Radarr
 2. **[Configure Settings](Configuration-Guide)** - Customize behavior
-3. **[Enable Auto-Add](Auto-Add-Movies)** - Automate movie additions
-4. **[Setup Scheduler](Scheduler-Settings)** - Configure automatic updates
+3. **[Enable Auto-Add](Configuration-Guide#automation-settings)** - Automate movie additions
+4. **[Setup Scheduler](Configuration-Guide#automation-settings)** - Configure automatic updates
 
 ---
 

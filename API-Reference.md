@@ -24,7 +24,7 @@ Response:
 ```json
 {
   "status": "healthy",
-  "version": "1.2.0",
+  "version": "1.6.1",
   "radarr_configured": true,
   "radarr_connected": true,
   "scheduler_enabled": true
@@ -98,6 +98,8 @@ Selected fields (full set supported by the app’s settings):
   "radarr_root_folder": "/movies",
   "radarr_quality_profile_default": "HD-1080p",
   "radarr_quality_profile_upgrade": "Ultra-HD",
+  "radarr_minimum_availability_enabled": false,
+  "radarr_minimum_availability": "announced",
   "radarr_root_folder_config": {
     "enabled": true,
     "mappings": [
@@ -108,6 +110,9 @@ Selected fields (full set supported by the app’s settings):
   "boxarr_scheduler_cron": "0 23 * * 2",
   "boxarr_features_auto_add": false,
   "boxarr_features_quality_upgrade": true,
+  "boxarr_features_box_office_limit": 10,
+  "boxarr_features_auto_tag_enabled": true,
+  "boxarr_features_auto_tag_text": "boxarr",
   "boxarr_features_auto_add_limit": 10,
   "boxarr_features_auto_add_genre_filter_enabled": false,
   "boxarr_features_auto_add_genre_filter_mode": "blacklist",
@@ -116,6 +121,10 @@ Selected fields (full set supported by the app’s settings):
   "boxarr_features_auto_add_rating_filter_enabled": false,
   "boxarr_features_auto_add_rating_whitelist": [],
   "boxarr_features_auto_add_ignore_rereleases": false,
+  "boxarr_features_auto_add_language_filter_enabled": false,
+  "boxarr_features_auto_add_language_filter_mode": "whitelist",
+  "boxarr_features_auto_add_language_whitelist": ["English"],
+  "boxarr_features_auto_add_language_blacklist": [],
   "boxarr_ui_theme": "light"
 }
 ```
@@ -132,8 +141,8 @@ Response (example):
 ```json
 {
   "update_available": false,
-  "current_version": "1.2.0",
-  "latest_version": "1.2.0",
+  "current_version": "1.6.1",
+  "latest_version": "1.6.1",
   "changelog_url": null,
   "release_url": "https://github.com/iongpt/boxarr/releases/tag/v1.2.0",
   "release_name": "v1.2.0",
@@ -313,6 +322,44 @@ Suggest request body:
 Suggest response:
 ```json
 { "suggested": "/movies/action", "default": "/movies", "reason": "genre_mapping" }
+```
+
+### Ignore List
+
+#### Get Ignored Movies
+```http
+GET /api/movies/ignore
+```
+Response:
+```json
+{
+  "ignored": [
+    { "tmdb_id": 505642, "title": "Example Movie" }
+  ],
+  "tmdb_ids": [505642]
+}
+```
+
+#### Add Movie to Ignore List
+```http
+POST /api/movies/ignore
+```
+Request:
+```json
+{ "tmdb_id": 505642, "title": "Example Movie" }
+```
+Response:
+```json
+{ "success": true, "added": true, "message": "'Example Movie' added to ignore list" }
+```
+
+#### Remove Movie from Ignore List
+```http
+DELETE /api/movies/ignore/{tmdb_id}
+```
+Response:
+```json
+{ "success": true, "removed": true, "message": "Movie removed from ignore list" }
 ```
 
 ---

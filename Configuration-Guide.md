@@ -23,6 +23,13 @@ The first section establishes the connection to your Radarr instance.
 - **Format**: 32-character alphanumeric string
 - **Security**: Keep this key secret and secure
 
+### Radarr Timeout
+- **Field**: Number input
+- **Default**: 120 seconds
+- **Range**: 5–600 seconds
+- **Purpose**: HTTP timeout for Radarr API requests
+- **When to increase**: Slow networks, large libraries, or Radarr running on low-power hardware
+
 ### Test Connection Button
 - **Purpose**: Verify Radarr connection before saving
 - **Success**: Green checkmark appears
@@ -58,6 +65,14 @@ Configure how movies are added to your library.
 - **Usage**: Applied when clicking "Upgrade" button on dashboard
 - **Best Practice**: Set higher than default profile
 
+### Minimum Availability (Optional)
+- **Field**: Checkbox to enable + dropdown selector
+- **Default**: Disabled
+- **Options**: `announced`, `inCinemas`, `released`
+- **Purpose**: Set the minimum availability status when adding movies to Radarr
+- **When disabled**: Radarr's own default applies
+- **Use Case**: Set to `released` to only search for movies after their physical/digital release
+
 ## Automation Settings
 
 Control automatic movie additions and scheduling.
@@ -92,11 +107,18 @@ Control automatic movie additions and scheduling.
 
 Control which movies are automatically added.
 
-### Maximum Movies to Add
+### Box Office Fetch Limit
+- **Field**: Number input
+- **Default**: 10
+- **Range**: 1–30
+- **Purpose**: Number of movies to fetch from Box Office Mojo each week
+- **Note**: This controls the total movies displayed, not just auto-added ones
+
+### Maximum Movies to Auto-Add
 - **Field**: Number input with increment/decrement buttons
 - **Default**: 10 movies
-- **Range**: 1-50 (or as configured)
-- **Purpose**: Limit number of movies added per update
+- **Range**: 1–30
+- **Purpose**: Limit number of movies auto-added per update
 - **Usage**: Only top X movies by box office ranking
 - **Example**: Set to 5 to only add top 5 performers
 
@@ -139,6 +161,22 @@ Control which movies are automatically added.
 - **Logic**: Ignores movies released before (current year - 1)
 - **Example**: In 2024, skips movies released before 2023
 - **Use Case**: Avoid duplicate additions of classic re-releases
+
+### Language Filter
+- **Field**: Checkbox to enable + mode selector + language list
+- **Default**: Disabled (when enabled, defaults to whitelist mode with `English`)
+- **Modes**:
+  - **Whitelist**: Only add movies in the listed languages
+  - **Blacklist**: Skip movies in the listed languages
+- **Purpose**: Filter auto-added movies by original language
+- **Note**: Language data comes from TMDB metadata
+
+### Auto-Tag
+- **Field**: Checkbox to enable + text input for tag label
+- **Default**: Enabled, label = `boxarr`
+- **Purpose**: Automatically tag movies added by Boxarr in Radarr
+- **Label rules**: Single word, no spaces, max 20 characters
+- **Use Case**: Easily identify which movies were added by Boxarr in your Radarr library
 
 ## Quality Upgrade Buttons
 
@@ -198,8 +236,27 @@ Customize the interface appearance.
   - Dark - Dark background theme
   - Light - Light background theme
   - Auto - Follow system preference
-- **Default**: Dark
+- **Default**: Light
 - **Changes**: Apply immediately
+
+> **Legacy migration:** If your config contained the old `purple` or `blue` theme values, they are automatically mapped to `light` on startup.
+
+### Cards Per Row
+- **Purpose**: Control the number of movie cards displayed per row at each screen size
+- **Breakpoints**:
+
+| Breakpoint | Default | Range |
+|-----------|---------|-------|
+| Mobile | 1 | 1–3 |
+| Tablet | 3 | 2–4 |
+| Desktop | 5 | 3–6 |
+| 4K | 5 | 4–8 |
+
+### Show Descriptions
+- **Field**: Checkbox
+- **Default**: Enabled
+- **Purpose**: Toggle movie overview/description text on dashboard cards
+- **When disabled**: Cards show only poster, title, and status — more compact layout
 
 ## Advanced Settings
 
@@ -331,4 +388,4 @@ Instructions for accessing configuration.
 
 ---
 
-[← Initial Setup](Initial-Setup) | [Home](Home) | [Auto-Add Movies →](Auto-Add-Movies)
+[← Initial Setup](Initial-Setup) | [Home](Home) | [Box Office Tracking →](Box-Office-Tracking)

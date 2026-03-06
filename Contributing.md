@@ -39,7 +39,6 @@ For significant changes:
 - Python 3.10 or higher
 - Git
 - Docker (optional, for testing)
-- Node.js (for frontend development)
 
 ### Local Development
 
@@ -266,8 +265,8 @@ def calculate_score(value: int, multiplier: float = 1.0) -> float:
 - Use consistent indentation (2 spaces)
 - Semicolons required
 - Use const/let, avoid var
-- Meaningful component names
-- Follow React best practices
+- Meaningful function and variable names
+- Vanilla JS only — no frameworks
 
 ### General Principles
 - **DRY** - Don't Repeat Yourself
@@ -365,20 +364,20 @@ We use semantic versioning (MAJOR.MINOR.PATCH):
 ```
 boxarr/
 ├── src/           # Source code
-│   ├── api/       # API endpoints
-│   ├── core/      # Core functionality
-│   ├── models/    # Data models
-│   └── utils/     # Utilities
+│   ├── api/       # API endpoints (FastAPI routes)
+│   ├── core/      # Core functionality (scraper, matcher, scheduler)
+│   ├── utils/     # Utilities (config, logger)
+│   └── web/       # Frontend assets
+│       ├── templates/  # Jinja2 HTML templates
+│       └── static/     # CSS/JS files
 ├── tests/         # Test files
-├── static/        # Frontend assets
-├── templates/     # HTML templates
-└── config/        # Configuration
+└── config/        # Runtime configuration
 ```
 
 ### Key Technologies
 - **Backend**: FastAPI, Python 3.10+
-- **Frontend**: Vanilla JS, Bootstrap
-- **Database**: SQLite
+- **Frontend**: Vanilla JS, Jinja2 templates
+- **Data Storage**: JSON files
 - **API Client**: httpx
 - **Testing**: pytest
 - **Containerization**: Docker

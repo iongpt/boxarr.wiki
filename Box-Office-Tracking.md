@@ -4,18 +4,19 @@ Learn how Boxarr tracks weekly box office data and presents it in an intuitive i
 
 ## 📊 How Box Office Tracking Works
 
-Boxarr automatically fetches the top 10 movies from Box Office Mojo every week, providing you with current trending movies to add to your collection.
+Boxarr automatically fetches the top movies from Box Office Mojo every week (configurable from 1 to 30 movies, default 10), providing you with current trending movies to add to your collection.
 
 ![Box Office Flow Diagram](screenshots/box-office-flow.png)
 
 ### Data Source
 
 **Box Office Mojo** provides:
-- Weekly top 10 rankings
+- Weekly rankings (configurable fetch limit, 1–30)
 - Box office revenue (domestic)
 - Theater count
 - Week-over-week changes
 - Movie titles and basic info
+- **IMDb IDs** (extracted from release pages for high-confidence matching)
 
 ### Update Cycle
 
@@ -81,11 +82,16 @@ Boxarr uses intelligent matching to link box office titles with Radarr:
 
 ```python
 # Matching priority:
-1. Exact title + year match
-2. Normalized title match
-3. Fuzzy matching (>85% similarity)
-4. Manual TMDB search
+1. IMDb ID match (highest confidence — extracted from Box Office Mojo release pages)
+2. Exact title + year match
+3. Normalized title match
+4. Fuzzy matching (>85% similarity)
+5. Manual TMDB search
 ```
+
+### IMDb ID Extraction
+
+Boxarr follows each movie's link on Box Office Mojo to its release page and extracts the IMDb ID (e.g., `tt27047903`). This ID is then used to match directly against your Radarr library, providing the most reliable match possible before falling back to title-based strategies.
 
 ### Title Normalization
 
@@ -108,6 +114,44 @@ When automatic matching fails:
 2. **Manual Add**: Click "Add to Radarr" button
 3. **Search Options**: Multiple TMDB results shown
 4. **Select Correct**: Choose the right movie
+
+## 🚫 Ignore List
+
+You can ignore individual movies to prevent them from being auto-added to Radarr.
+
+### How It Works
+
+1. Click the **Ignore** button on any movie card
+2. The movie receives an **IGNORED** badge on the dashboard
+3. Auto-add will **skip** ignored movies during scheduled and manual updates
+4. Ignored movies are stored locally by TMDB ID
+
+### Managing the Ignore List
+
+- **View all ignored**: `GET /api/movies/ignore`
+- **Add to ignore list**: Click "Ignore" on a movie card, or `POST /api/movies/ignore`
+- **Un-ignore**: `DELETE /api/movies/ignore/{tmdb_id}`
+
+See the [API Reference](API-Reference#ignore-list) for full endpoint details.
+
+## 🔄 Regenerate Button
+
+Each historical week has a **Regenerate** button that re-fetches box office data and re-matches movies for that specific week.
+
+### When to Use
+
+- After adding a movie manually to Radarr (to update the dashboard status)
+- After changing matching or filter settings
+- If a week's data appears incomplete or stale
+
+### How It Works
+
+1. Click **Regenerate** on a week's header
+2. Boxarr re-fetches data from Box Office Mojo for that week
+3. Movies are re-matched against your current Radarr library
+4. The JSON data file is updated with fresh results
+
+This calls `POST /api/scheduler/update-week` with the year and week number.
 
 ## 📅 Historical Data
 
@@ -261,16 +305,11 @@ Optimized for all devices:
 
 ### Display Preferences
 
-Configure in Settings:
+Configure in Settings → UI:
 
-```yaml
-display:
-  cards_per_row: 5
-  show_revenue: true
-  show_theaters: true
-  show_week_totals: true
-  compact_mode: false
-```
+- **Cards per row**: Configurable per breakpoint (mobile 1, tablet 3, desktop 5, 4K 5)
+- **Show descriptions**: Toggle movie overview text on cards
+- **Theme**: Dark, Light, or Auto (follows system preference)
 
 ### Theme Options
 
@@ -347,4 +386,4 @@ Export box office data:
 
 ---
 
-[← Configuration Guide](Configuration-Guide) | [Home](Home) | [Auto-Add Movies →](Auto-Add-Movies)
+[← Configuration Guide](Configuration-Guide) | [Home](Home) | [FAQ →](FAQ)
