@@ -114,6 +114,23 @@ Control which movies are automatically added.
 - **Purpose**: Number of movies to fetch from Box Office Mojo each week
 - **Note**: This controls the total movies displayed, not just auto-added ones
 
+### Box Office Region
+- **Field**: Dropdown selector
+- **Setting**: `boxarr_features_box_office_region` (env `BOXARR_FEATURES_BOX_OFFICE_REGION`)
+- **Default**: Domestic (US & Canada)
+- **Purpose**: Choose which Box Office Mojo weekend chart to fetch. The domestic (US & Canada) chart is used by default; selecting another country appends its `?area=` code to the Box Office Mojo weekend URL.
+- **Local currency**: For non-domestic regions, grosses are reported by Box Office Mojo in that region's local currency and are displayed as-is.
+- **Note**: Changing the region affects future fetches. Weeks already fetched keep the data (and currency) they were fetched with — use a week's **Regenerate** button to re-fetch it with the current region.
+
+### Box Office Timeout
+- **Setting**: `boxoffice_timeout` (env `BOXOFFICE_TIMEOUT`)
+- **Default**: 120 seconds
+- **Range**: 5–600 seconds
+- **Purpose**: HTTP timeout for requests to Box Office Mojo
+- **Retries**: Each fetch is attempted up to 3 times, with a 2s then 4s backoff between attempts, before failing
+- **When to increase**: Slow networks or when Box Office Mojo is responding slowly
+- **Note**: Preserved across configuration saves (along with the Radarr timeout)
+
 ### Maximum Movies to Auto-Add
 - **Field**: Number input with increment/decrement buttons
 - **Default**: 10 movies

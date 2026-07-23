@@ -104,6 +104,10 @@ Yes, all settings can be modified through the web interface at any time. Go to *
 3. Restart Boxarr
 4. Complete setup wizard again
 
+### Can I track box office for a country other than the US?
+
+Yes. Set **Box Office Region** in Setup/Settings to any of the supported countries. Boxarr then fetches that country's Box Office Mojo weekend chart instead of the US & Canada domestic chart. Note that international grosses are reported in the region's **local currency**. Changing the region applies to future fetches — use a week's **Regenerate** button to re-fetch an existing week for the new region.
+
 ## 🎬 Movie Management Questions
 
 ### Why aren't movies being matched?

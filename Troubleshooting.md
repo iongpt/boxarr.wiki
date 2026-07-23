@@ -107,6 +107,21 @@ radarr:
    - Verify cron expression (default: `0 23 * * 2`)
    - Timezone: set `boxarr.scheduler.timezone` in `/config/local.yaml` or env `BOXARR_SCHEDULER_TIMEZONE` (default `America/New_York`).
 
+### Box Office Fetch Timeouts
+
+#### Symptoms
+- Logs show "Failed to fetch box office data after 3 attempts"
+- The current week never populates on slow connections
+
+#### Solutions
+
+Boxarr retries each Box Office Mojo request up to 3 times (2s then 4s backoff). If it still times out, raise the timeout:
+
+- **Config/settings**: increase `boxoffice_timeout` (seconds, range 5–600, default 120)
+- **Environment variable**: set `BOXOFFICE_TIMEOUT=300` and restart
+
+The Radarr request timeout is controlled separately by `radarr_timeout` (env `RADARR_TIMEOUT`). Both timeouts are preserved when you save configuration.
+
 ### Movies Not Matching
 
 #### Common Mismatches
@@ -152,6 +167,10 @@ If some entries in historical weeks lack posters or TMDB IDs:
      -H 'Content-Type: application/json' \
      -d '{"dry_run": false, "rate_limit_delay": 250}'
    ```
+
+### A Week Page Won't Load
+
+If a single week's data file becomes truncated or corrupt (for example, an interrupted write), that week now returns a **404** ("Week data is unavailable or corrupted") instead of crashing the app with a 500, and the dashboard skips it when picking the most recent week. New week files are written atomically, so this is rare. Use the week's **Regenerate** button (or `POST /api/scheduler/update-week`) to rebuild it.
 
 ## 🎬 Movie Management Issues
 
@@ -415,6 +434,8 @@ Firewall checks:
    ```
 
 ### Configuration Reset
+
+> **Automatic recovery (v2.0.0+):** If `/config/local.yaml` is unreadable (corrupt YAML or an unexpected shape), Boxarr no longer crashes on startup. It preserves the original file as `local.yaml.broken` (a timestamp suffix is added if a `.broken` backup already exists) and boots into setup mode with defaults, so your original settings are kept for inspection.
 
 If configuration is corrupted:
 

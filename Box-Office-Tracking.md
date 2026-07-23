@@ -12,11 +12,19 @@ Boxarr automatically fetches the top movies from Box Office Mojo every week (con
 
 **Box Office Mojo** provides:
 - Weekly rankings (configurable fetch limit, 1–30)
-- Box office revenue (domestic)
+- Box office revenue (domestic by default, or a selectable international region)
 - Theater count
 - Week-over-week changes
 - Movie titles and basic info
 - **IMDb IDs** (extracted from release pages for high-confidence matching)
+
+### Box Office Region
+
+By default Boxarr fetches the **Domestic (US & Canada)** weekend chart. In **Setup/Settings → Box Office Region** you can instead choose one of the supported international charts (for example United Kingdom, Germany, or Netherlands). For non-domestic regions:
+
+- Boxarr appends the region's `?area=` code to the Box Office Mojo weekend URL.
+- Grosses are reported in that region's **local currency**.
+- The choice applies to **future** fetches. Weeks already fetched keep the region and currency they were fetched with — use a week's **Regenerate** button to re-fetch it for the current region.
 
 ### Update Cycle
 
@@ -231,6 +239,8 @@ View detailed financial data:
 | **Total Gross** | Cumulative earnings |
 | **Theater Average** | Revenue per screen |
 | **Week Change** | Percentage change |
+
+> For non-domestic **Box Office Regions**, these figures are reported in the selected region's local currency.
 
 ### Trending Indicators
 

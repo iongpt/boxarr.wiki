@@ -24,7 +24,7 @@ Response:
 ```json
 {
   "status": "healthy",
-  "version": "1.6.1",
+  "version": "2.0.0",
   "radarr_configured": true,
   "radarr_connected": true,
   "scheduler_enabled": true
@@ -141,11 +141,11 @@ Response (example):
 ```json
 {
   "update_available": false,
-  "current_version": "1.6.1",
-  "latest_version": "1.6.1",
+  "current_version": "2.0.0",
+  "latest_version": "2.0.0",
   "changelog_url": null,
-  "release_url": "https://github.com/iongpt/boxarr/releases/tag/v1.2.0",
-  "release_name": "v1.2.0",
+  "release_url": "https://github.com/iongpt/boxarr/releases/tag/v2.0.0",
+  "release_name": "v2.0.0",
   "published_at": "2025-08-30T00:00:00Z"
 }
 ```
