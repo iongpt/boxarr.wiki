@@ -185,7 +185,8 @@ If a single week's data file becomes truncated or corrupt (for example, an inter
    - Genre filters might be excluding movies
    - Age rating filters active
    - Top X limit too restrictive
-   - **Language filter** might be excluding non-English movies (check Settings → Filter → Language Filter)
+   - **Language filter** might be excluding non-English movies (check Settings → Filter → Language Filter). Whitelist mode is fail-closed and matches Radarr's own language names: if none of the whitelisted names exist in your Radarr's vocabulary, *every* auto-add is blocked and the log carries a `WARNING` naming the unmatchable entries.
+   - **Minimum weekend gross** threshold may be above the movie's weekend take (a domestic-sized threshold filters out an entire small-market chart)
    - **Ignore list** — the movie may be ignored (check `GET /api/movies/ignore`)
 
 3. **Review logs:**

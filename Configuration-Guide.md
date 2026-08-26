@@ -24,11 +24,12 @@ The first section establishes the connection to your Radarr instance.
 - **Security**: Keep this key secret and secure
 
 ### Radarr Timeout
-- **Field**: Number input
+- **Setting**: `radarr_timeout` (env `RADARR_TIMEOUT`) — configuration/environment only, there is no input for it on the setup page
 - **Default**: 120 seconds
 - **Range**: 5–600 seconds
 - **Purpose**: HTTP timeout for Radarr API requests
 - **When to increase**: Slow networks, large libraries, or Radarr running on low-power hardware
+- **Note**: Preserved across configuration saves (along with the Box Office timeout)
 
 ### Test Connection Button
 - **Purpose**: Verify Radarr connection before saving
@@ -119,8 +120,8 @@ Control which movies are automatically added.
 - **Setting**: `boxarr_features_box_office_region` (env `BOXARR_FEATURES_BOX_OFFICE_REGION`)
 - **Default**: Domestic (US & Canada)
 - **Purpose**: Choose which Box Office Mojo weekend chart to fetch. The domestic (US & Canada) chart is used by default; selecting another country appends its `?area=` code to the Box Office Mojo weekend URL.
-- **Local currency**: For non-domestic regions, grosses are reported by Box Office Mojo in that region's local currency and are displayed as-is.
-- **Note**: Changing the region affects future fetches. Weeks already fetched keep the data (and currency) they were fetched with — use a week's **Regenerate** button to re-fetch it with the current region.
+- **Currency**: Box Office Mojo reports **every** regional chart in **US dollars**, so grosses stay comparable across regions and Boxarr applies no conversion.
+- **Note**: Changing the region affects future fetches. Weeks already fetched keep the data they were fetched with — use a week's **Regenerate** button to re-fetch it with the current region.
 
 ### Box Office Timeout
 - **Setting**: `boxoffice_timeout` (env `BOXOFFICE_TIMEOUT`)
@@ -180,13 +181,42 @@ Control which movies are automatically added.
 - **Use Case**: Avoid duplicate additions of classic re-releases
 
 ### Language Filter
-- **Field**: Checkbox to enable + mode selector + language list
+- **Field**: Checkbox to enable + mode selector + searchable language picker
+- **Setting**: `boxarr.features.auto_add_options.language_filter_enabled` / `language_filter_mode` / `language_whitelist` / `language_blacklist`
 - **Default**: Disabled (when enabled, defaults to whitelist mode with `English`)
 - **Modes**:
-  - **Whitelist**: Only add movies in the listed languages
-  - **Blacklist**: Skip movies in the listed languages
+  - **Whitelist**: Only add movies in the selected languages
+  - **Blacklist**: Skip movies in the selected languages
 - **Purpose**: Filter auto-added movies by original language
-- **Note**: Language data comes from TMDB metadata
+- **Options**: Radarr's own language vocabulary — around 57 names. Boxarr fetches it live from your instance (`GET /api/v3/language`); if Radarr is unreachable or not configured yet, a bundled snapshot of the same list is offered instead. Any language already in your config is always shown, even if your Radarr doesn't report it.
+- **Picker**: Type in the search box to narrow the list, then tick the languages you want. Whitelist and blacklist selections are stored separately, so saving in one mode no longer clears the other mode's list (the same applies to the genre filter).
+- **Suggestions**: Chips above the list suggest the languages a local production from the selected **Box Office Region** is usually tagged with (for example Japanese for Japan). They are suggestions only — nothing is selected on your behalf.
+- **Matching**: Names are compared against Radarr's `originalLanguage.name` for the movie, taken from Radarr's own lookup — *not* TMDB ISO codes. A name Radarr never reports can never match.
+- **Legacy values**: Alternate spellings in an existing config are mapped onto Radarr's names on load: `Mandarin` and `Cantonese` → `Chinese`, `Farsi` → `Persian`, `Filipino` → `Tagalog`, `Brazilian Portuguese` → `Portuguese (Brazil)`, `Latin American Spanish` → `Spanish (Latino)`, `Castilian` → `Spanish`.
+- **Whitelist mode is fail-closed**: a movie is auto-added only if its language matches an entry. If *none* of the whitelisted names exist in your Radarr's vocabulary the filter blocks every auto-add — Boxarr logs a **WARNING** naming the unmatchable entries so the state is visible in `/config/logs/boxarr.log`.
+
+### Minimum Weekend Gross
+- **Field**: Checkbox to enable + number input (USD)
+- **Setting**: `boxarr.features.auto_add_options.min_gross_enabled` (env `BOXARR_FEATURES_AUTO_ADD_MIN_GROSS_ENABLED`) and `min_gross` (env `BOXARR_FEATURES_AUTO_ADD_MIN_GROSS`)
+- **Default**: Disabled, threshold `0`
+- **Range**: 0 – 1,000,000,000,000 whole US dollars
+- **Purpose**: Only auto-add movies that took at least this much over the **weekend** — the figure the chart is ranked by, not the cumulative total gross
+- **Currency**: US dollars for every region; Box Office Mojo reports all regional charts in USD, so no conversion is applied
+- **Choosing a value**: Highly region-dependent. Small markets gross orders of magnitude less than the US & Canada chart — the top Indian release of a recent weekend took about $56,000, so a domestic-sized threshold would filter out an entire chart.
+- **Unknown grosses pass**: when a gross could not be parsed at all, the movie is *not* filtered out (the filter fails open) and a line is logged
+- **Runs early**: the check happens before the Radarr/TMDB lookup, so a movie below the threshold costs no Radarr request
+- **Not a hard block**: movies below the threshold still appear on the weekly page and keep their manual **Add to Radarr** button
+- **Note**: Regenerating an older week compares that week's historical grosses against today's threshold
+
+In `/config/local.yaml`:
+
+```yaml
+boxarr:
+  features:
+    auto_add_options:
+      min_gross_enabled: true
+      min_gross: 1000000   # USD, whole dollars
+```
 
 ### Auto-Tag
 - **Field**: Checkbox to enable + text input for tag label
@@ -274,6 +304,16 @@ Customize the interface appearance.
 - **Default**: Enabled
 - **Purpose**: Toggle movie overview/description text on dashboard cards
 - **When disabled**: Cards show only poster, title, and status — more compact layout
+
+### Hide Ignored Movies
+- **Field**: Checkbox ("Hide ignored movies")
+- **Setting**: `boxarr.ui.hide_ignored` (env `BOXARR_UI_HIDE_IGNORED`)
+- **Default**: Disabled
+- **Purpose**: Remove ignored movies from the weekly pages and the Overview lists entirely, instead of just dimming them and showing an **IGNORED** badge
+- **Escape hatch**: The Overview page's **Ignored** tab always lists them, so a movie can always be un-ignored
+- **Weekly pages**: Show a **👁️ Show N ignored** button to reveal the hidden cards for that week
+- **Rank badges**: Ranks reflect the chart position, so the visible cards show a gap where a hidden movie was
+- **Note**: This is display-only — ignoring a movie already excludes it from auto-add regardless of this setting
 
 ## Advanced Settings
 

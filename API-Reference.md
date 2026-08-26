@@ -125,13 +125,38 @@ Selected fields (full set supported by the app’s settings):
   "boxarr_features_auto_add_language_filter_mode": "whitelist",
   "boxarr_features_auto_add_language_whitelist": ["English"],
   "boxarr_features_auto_add_language_blacklist": [],
-  "boxarr_ui_theme": "light"
+  "boxarr_features_auto_add_min_gross_enabled": false,
+  "boxarr_features_auto_add_min_gross": 0,
+  "boxarr_ui_theme": "light",
+  "boxarr_ui_hide_ignored": false
 }
 ```
+Notes:
+- `boxarr_features_auto_add_min_gross` is a weekend gross in **US dollars** (0 – 1e12) and is rounded to whole dollars when saved. Omit it (or send `null`) to carry the stored value over; `boxarr_features_auto_add_min_gross_enabled` is a plain boolean and defaults to `false` when omitted.
+- `boxarr_ui_hide_ignored` also carries the stored value over when omitted, so a client must post an explicit `false` to turn it back off.
+- `boxoffice_timeout` and `radarr_timeout` (5–600 seconds) behave the same way: omitted means "keep the current value".
+
 Response:
 ```json
 { "success": true, "message": "Configuration saved successfully!" }
 ```
+
+### Get Language Options
+```http
+GET /api/config/languages
+```
+The vocabulary offered by the auto-add language filter. Live names from the configured Radarr instance (`GET /api/v3/language`) take precedence — they are the only values the filter can ever match — merged with a bundled snapshot and whatever is already in your config.
+
+Response:
+```json
+{
+  "languages": ["Afrikaans", "Albanian", "Arabic", "..."],
+  "source": "radarr",
+  "suggested": ["English"]
+}
+```
+- `source`: `radarr` when the live list was fetched, `builtin` when the bundled snapshot was used (Radarr unreachable or not configured).
+- `suggested`: languages suggested for the currently selected **Box Office Region** (empty for a region with no suggestions). Suggestions are never written to the config on your behalf.
 
 ### Check for Update
 ```http

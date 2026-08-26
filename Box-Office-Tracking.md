@@ -23,8 +23,8 @@ Boxarr automatically fetches the top movies from Box Office Mojo every week (con
 By default Boxarr fetches the **Domestic (US & Canada)** weekend chart. In **Setup/Settings → Box Office Region** you can instead choose one of the supported international charts (for example United Kingdom, Germany, or Netherlands). For non-domestic regions:
 
 - Boxarr appends the region's `?area=` code to the Box Office Mojo weekend URL.
-- Grosses are reported in that region's **local currency**.
-- The choice applies to **future** fetches. Weeks already fetched keep the region and currency they were fetched with — use a week's **Regenerate** button to re-fetch it for the current region.
+- Grosses are reported in **US dollars** — Box Office Mojo publishes every regional chart in USD, so figures stay comparable across regions and Boxarr applies no conversion.
+- The choice applies to **future** fetches. Weeks already fetched keep the region they were fetched with — use a week's **Regenerate** button to re-fetch it for the current region.
 
 ### Update Cycle
 
@@ -134,6 +134,14 @@ You can ignore individual movies to prevent them from being auto-added to Radarr
 3. Auto-add will **skip** ignored movies during scheduled and manual updates
 4. Ignored movies are stored locally by TMDB ID
 
+### Hiding Ignored Movies
+
+Enable **Hide ignored movies** (Setup/Settings → UI Settings, `boxarr.ui.hide_ignored`) to drop ignored movies from the weekly pages and the Overview lists entirely instead of dimming them:
+
+- Each weekly page shows a **👁️ Show N ignored** button that reveals the hidden cards for that week.
+- The Overview page's **Ignored** tab always lists them, so you can always un-ignore a movie.
+- Rank badges keep the chart position, so the visible cards show a gap where a hidden movie was.
+
 ### Managing the Ignore List
 
 - **View all ignored**: `GET /api/movies/ignore`
@@ -237,10 +245,12 @@ View detailed financial data:
 |--------|-------------|
 | **Weekend Gross** | 3-day weekend total |
 | **Total Gross** | Cumulative earnings |
-| **Theater Average** | Revenue per screen |
+| **Theaters** | Theater count for that weekend |
 | **Week Change** | Percentage change |
 
-> For non-domestic **Box Office Regions**, these figures are reported in the selected region's local currency.
+> All figures are in **US dollars**, including every non-domestic **Box Office Region** — Box Office Mojo reports all of its regional charts in USD.
+>
+> Boxarr resolves these columns by their header name on the Box Office Mojo chart, so a column added or removed upstream cannot silently shift the values. If the header cannot be read at all, **Total Gross** and **Theaters** are left empty rather than guessed.
 
 ### Trending Indicators
 

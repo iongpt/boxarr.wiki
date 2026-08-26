@@ -88,7 +88,7 @@ Boxarr is your automated bridge between the box office and your media library. I
 | **🔄 Quality Management** | Easy quality upgrades with one-click actions |
 | **📅 Scheduled Updates** | Set it and forget it - runs on your schedule |
 | **🚫 Ignore List** | Per-movie exclusion from auto-add |
-| **🌍 Box Office Regions** | Track the domestic or an international weekend chart (grosses shown in local currency) |
+| **🌍 Box Office Regions** | Track the domestic or an international weekend chart (Box Office Mojo reports every region in USD) |
 | **🔗 IMDb Matching** | High-confidence matching via IMDb IDs from Box Office Mojo |
 | **🏷️ Auto-Tagging** | Automatically tag Boxarr-added movies in Radarr |
 | **🔌 REST API** | Full API for integration and automation |

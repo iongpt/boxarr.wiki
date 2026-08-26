@@ -106,7 +106,7 @@ Yes, all settings can be modified through the web interface at any time. Go to *
 
 ### Can I track box office for a country other than the US?
 
-Yes. Set **Box Office Region** in Setup/Settings to any of the supported countries. Boxarr then fetches that country's Box Office Mojo weekend chart instead of the US & Canada domestic chart. Note that international grosses are reported in the region's **local currency**. Changing the region applies to future fetches — use a week's **Regenerate** button to re-fetch an existing week for the new region.
+Yes. Set **Box Office Region** in Setup/Settings to any of the supported countries. Boxarr then fetches that country's Box Office Mojo weekend chart instead of the US & Canada domestic chart. Grosses are in **US dollars** for every region — Box Office Mojo publishes all of its regional charts in USD — so no conversion is applied. Changing the region applies to future fetches — use a week's **Regenerate** button to re-fetch an existing week for the new region.
 
 ## 🎬 Movie Management Questions
 
@@ -147,7 +147,8 @@ Check these settings:
 
 - ✅ Auto-add is enabled
 - ✅ Movie is not on the **ignore list**
-- ✅ **Language filter** isn't excluding the movie
+- ✅ **Language filter** isn't excluding the movie (whitelist mode is fail-closed — a whitelist of names your Radarr never reports blocks everything, and logs a WARNING saying so)
+- ✅ **Minimum weekend gross** threshold isn't above the movie's weekend take
 - ✅ Filters aren't too restrictive
 - ✅ Quality profile exists
 - ✅ Root folder is available
@@ -167,9 +168,9 @@ Click the **Ignore** button on any movie card in the weekly view. The movie will
 ### What is the ignore list?
 
 The ignore list is a per-movie exclusion list stored locally. Movies on this list:
-- Display an **IGNORED** badge on the dashboard
+- Display an **IGNORED** badge on the dashboard — or disappear from the lists entirely if **Hide ignored movies** is enabled in Settings → UI (the Overview page's **Ignored** tab still shows them, and each weekly page gets a **Show N ignored** button)
 - Are **skipped by auto-add** during scheduled updates
-- Can be un-ignored at any time via the API (`DELETE /api/movies/ignore/{tmdb_id}`)
+- Can be un-ignored at any time from the Overview page's **Ignored** tab, or via the API (`DELETE /api/movies/ignore/{tmdb_id}`)
 
 You can view all ignored movies via `GET /api/movies/ignore`.
 
