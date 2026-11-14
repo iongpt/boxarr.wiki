@@ -25,6 +25,7 @@ By default Boxarr fetches the **Domestic (US & Canada)** weekend chart. In **Set
 - Boxarr appends the region's `?area=` code to the Box Office Mojo weekend URL.
 - Grosses are reported in **US dollars** — Box Office Mojo publishes every regional chart in USD, so figures stay comparable across regions and Boxarr applies no conversion.
 - The choice applies to **future** fetches. Weeks already fetched keep the region they were fetched with — use a week's **Regenerate** button to re-fetch it for the current region.
+- Each market numbers its weekends by the day its weekend starts. For example, France starts on Wednesday, Germany on Thursday, and the UK and domestic on Friday. Boxarr maps every ISO week to that market's own weekend number. It also checks the weekend dates printed on the fetched page, so a market whose start day it does not know yet corrects itself after one extra request (since v2.1.1).
 
 ### Update Cycle
 
@@ -156,7 +157,7 @@ Each historical week has a **Regenerate** button that re-fetches box office data
 
 ### When to Use
 
-- After adding a movie manually to Radarr (to update the dashboard status)
+- To re-fetch a week stored before v2.1.1 for a market whose weekend numbering was fixed. For example, French weeks of 2026 hold the following weekend's chart.
 - After changing matching or filter settings
 - If a week's data appears incomplete or stale
 
@@ -212,6 +213,8 @@ For movies not in Radarr:
 3. Select quality profile (or use default)
 4. Choose root folder (or auto-select by genre)
 5. Click **"Add Movie"**
+
+After the add, Boxarr links the movie in every stored week that lists it, so you don't need to regenerate. The week's chart is not fetched again: its movies, order and region stay as they were stored.
 
 ### Upgrading Quality
 
