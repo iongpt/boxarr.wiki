@@ -1,6 +1,6 @@
 # API Reference
 
-Boxarr exposes a REST API used by the Web UI and for integrations. Endpoints return JSON (or HTML where noted) and use standard HTTP status codes. There is no global {status,data} envelope.
+Boxarr exposes a REST API used by the Web UI and for integrations. Endpoints return JSON (or HTML where noted). There is no global {status,data} envelope. Many endpoints answer a failed action with HTTP 200 and `"success": false` plus a `message`, so check the body as well as the status code.
 
 ## Overview
 
@@ -35,7 +35,7 @@ Response:
 ```json
 {
   "status": "healthy",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "radarr_configured": true,
   "radarr_connected": true,
   "scheduler_enabled": true
@@ -54,7 +54,7 @@ GET /api/config
 Response:
 ```json
 {
-  "radarr_url": "http://radarr:7878",
+  "radarr_url": "http://radarr:7878/",
   "radarr_api_key": "***",
   "radarr_configured": true,
   "scheduler_enabled": true,
@@ -88,7 +88,7 @@ Request:
 ```json
 { "url": "http://radarr:7878", "api_key": "your-api-key" }
 ```
-A blank (or omitted) `api_key` uses the stored key, but only when `url` is the stored Radarr URL. Case in the scheme and host, a default port and a trailing slash do not count as differences. With any other URL a blank key is refused with 400 and `{"success": false, "message": "Enter the Radarr API key to use a different Radarr URL. ..."}`, so the stored key is never sent to a URL the caller chose.
+A blank (or omitted) `api_key` uses the stored key, but only when `url` is the stored Radarr URL. Case in the scheme and host, a default port and a trailing slash do not count as differences. With any other URL a blank key is refused with 400 and `{"success": false, "message": "Enter the Radarr API key to use a different Radarr URL. ..."}`, so the stored key is never sent to a URL the caller chose. When no key is stored, a blank key is refused with 400 and `"Enter your Radarr API key."`.
 
 Response (success):
 ```json
@@ -97,15 +97,17 @@ Response (success):
   "message": "Connected successfully!",
   "version": "4.7.0",
   "profiles": [{"id": 1, "name": "HD-1080p"}],
-  "root_folders": [{"path": "/movies", "freeSpace": 123456789}]
+  "root_folders": [{"path": "/movies", "freeSpace": 123456789}],
+  "languages": ["Afrikaans", "Albanian", "..."]
 }
 ```
+If the connection test fails (Radarr unreachable, or a wrong URL or key), the response is `{"success": false, "message": "Could not connect to Radarr. Check URL and API key."}`.
 
 ### Save Configuration
 ```http
 POST /api/config/save
 ```
-Selected fields (full set supported by the app’s settings):
+Request (every field this endpoint takes, apart from the two timeouts below; only `radarr_url` is required):
 ```json
 {
   "radarr_url": "http://radarr:7878",
@@ -149,7 +151,9 @@ Selected fields (full set supported by the app’s settings):
 ```
 Notes:
 - A blank (or omitted) `radarr_api_key` keeps the stored key, under the same rule as [Test Radarr Connection](#test-radarr-connection): only together with the stored `radarr_url`. Any other URL needs the key (400). The saved file keeps the stored key.
-- The save merges into `/config/local.yaml` (since v2.1.2). The settings it writes are overwritten; every other key in the file, such as `radarr.search_for_movie`, `boxarr.url_base` or a top-level `log_level`, is kept. A file that cannot be read is first backed up to `local.yaml.broken`. When there is no `local.yaml` yet, the save starts from `/config/config.yaml` instead (since v2.2.0), which is never written; see [Settings Files](Configuration-Guide#settings-files).
+- The save tests the Radarr connection first. A save refused for an invalid cron (`Invalid cron expression: ...`) or a failed Radarr connection test (`Cannot save: Radarr connection failed`) answers HTTP 200 with `success: false` and writes nothing.
+- Fields left out take the request's defaults (shown in `/api/docs`), not the stored values, except where these notes say otherwise. A `radarr_root_folder_config` left out keeps the stored rules. A blank or omitted `radarr_quality_profile_upgrade` is removed from the file instead, so it falls back to the built-in `Ultra-HD`, not to "no upgrade"; a blank `radarr_minimum_availability` is removed the same way (built-in default `announced`).
+- The save merges into `/config/local.yaml` (since v2.1.2). The settings it writes are overwritten; every other key in the file, such as `radarr.search_for_movie`, `boxarr.url_base` or a top-level `log_level`, is kept. Another spelling of a setting the save writes (such as a top-level `radarr_timeout`) is removed, so it cannot override the saved value. A file that cannot be parsed is first backed up to `local.yaml.broken`. When there is no `local.yaml` yet, the save starts from `/config/config.yaml` instead (since v2.2.0), which is never written; see [Settings Files](Configuration-Guide#settings-files).
 - `boxarr_features_box_office_region` takes a list of area codes in the order wanted, or a string (`"NL"`, `"domestic,FR,DE"`); `"domestic"` or `""` is US & Canada. 1 to 5 regions. An empty list, more than 5 regions, or a token that is not a two-letter ASCII code (`null` and booleans included) is refused with 422. Omit it to keep the stored regions. While `BOXARR_FEATURES_BOX_OFFICE_REGION` is set, the environment wins over the saved value.
 - Since v2.2.0 the save applies the schedule (`boxarr_scheduler_enabled`, `boxarr_scheduler_cron`) to the running scheduler. The cron is checked for syntax only.
 - `boxarr_features_auto_add_min_gross` is a weekend gross in **US dollars** (0 – 1e12) and is rounded to whole dollars when saved. Omit it (or send `null`) to carry the stored value over; `boxarr_features_auto_add_min_gross_enabled` is a plain boolean and defaults to `false` when omitted.
@@ -194,14 +198,15 @@ Response (example):
 ```json
 {
   "update_available": false,
-  "current_version": "2.0.0",
-  "latest_version": "2.0.0",
+  "current_version": "2.2.0",
+  "latest_version": "2.2.0",
   "changelog_url": null,
-  "release_url": "https://github.com/iongpt/boxarr/releases/tag/v2.0.0",
-  "release_name": "v2.0.0",
-  "published_at": "2025-08-30T00:00:00Z"
+  "release_url": "https://github.com/iongpt/boxarr/releases/tag/v2.2.0",
+  "release_name": "v2.2.0",
+  "published_at": "2026-11-15T00:00:00Z"
 }
 ```
+If the check fails, the response is `{"update_available": false, "error": "..."}`.
 
 ---
 
@@ -281,6 +286,7 @@ Response:
 ```json
 { "success": true, "message": "Deleted week 2024W45" }
 ```
+When the week has no stored files, the response is `{"success": false, "message": "Week not found"}` (HTTP 200).
 
 ### Widget (embeddable)
 ```http
@@ -371,7 +377,7 @@ Request (supports either title or movie_title; optional tmdb_id, imdb_id and yea
 { "title": "Example Movie", "tmdb_id": 505642, "imdb_id": "tt1234567", "year": 2025 }
 ```
 - With `tmdb_id`, that TMDB film is looked up directly.
-- Without it, the title search result with `imdb_id` (Box Office Mojo's IMDb ID) is taken; failing that, Radarr's lookup of that IMDb ID; failing that, a result of `year`, else the first (since v2.2.0).
+- Without it, the title search result with `imdb_id` (Box Office Mojo's IMDb ID) is taken; failing that, Radarr's lookup of that IMDb ID; failing that, a result of `year`, else the first result, or a newer one when the first has another IMDb ID (since v2.2.0).
 - If `imdb_id` is given and the film found has another IMDb ID, nothing is added (since v2.2.0). The response names both IDs in `error`:
   ```json
   {
@@ -386,6 +392,7 @@ Response (success):
 ```json
 { "success": true, "message": "Added 'Example Movie' to Radarr", "movie_id": 789 }
 ```
+A film already in Radarr answers `success: true`, `"Movie already exists in Radarr"` and its `movie_id`. Failures, including "Radarr not configured", answer HTTP 200 with `success: false`, a `message` and usually an `error`.
 
 ### Root Folder Helpers
 ```http
@@ -411,7 +418,7 @@ Response:
 ```json
 {
   "ignored": [
-    { "tmdb_id": 505642, "title": "Example Movie" }
+    { "tmdb_id": 505642, "title": "Example Movie", "ignored_at": "2026-11-10T21:14:03.512345" }
   ],
   "tmdb_ids": [505642]
 }
@@ -454,10 +461,10 @@ Response (example):
   "running": true,
   "cron_expression": "0 23 * * 2",
   "timezone": "America/New_York",
-  "next_run_time": "2025-09-09T23:00:00-04:00",
+  "next_run_time": "2025-09-10T23:00:00-04:00",
   "time_until_next": { "days": 1, "hours": 3, "minutes": 10, "total_hours": 27.2 },
   "last_run": {
-    "timestamp": "2025-09-03T23:00:01-04:00",
+    "timestamp": "2025-09-03T23:00:01",
     "success": true,
     "partial": false,
     "region_status": [],
@@ -470,7 +477,7 @@ Response (example):
 }
 ```
 - `timezone` is the zone the job fires in and `next_run_time` is given in: the configured scheduler timezone, or the host's when that names no known zone. Since v2.2.0 the job really fires in it; before, it fired in the host's timezone.
-- `last_run` (since v2.2.0) can be a failed run, with `success: false` and its `error`. `partial` is true when a region failed: with `success: true` the week was written without it; with `success: false` a week stored before v2.2.0 was kept as it was. `region_status` lists each region's [status](#region-status). Runs saved before v2.2.0 read as `success: true`, `partial: false` and an empty `region_status`.
+- `last_run` (since v2.2.0) can be a failed run, with `success: false` and its `error`. `partial` is true when a region failed while another region's chart was still fetched; a run in which no region produced a chart has `success: false` and `partial: false`. With `success: true` the week was still written, without that region's chart or with its stored rows (`error` or `stale` in [Region Status](#region-status)); with `success: false` the run failed, for example because a week stored before v2.2.0 was kept as it was. `region_status` lists each region's [status](#region-status). Runs saved before v2.2.0 read as `success: true`, `partial: false` and an empty `region_status`.
 
 ### Trigger Update (manual run)
 ```http
@@ -513,7 +520,7 @@ Response:
   "runs": [
     {
       "timestamp": "2025-09-03T23:00:01",
-      "week": "202435",
+      "week": "2025W35",
       "success": true,
       "movies_found": 10,
       "movies_added": 2,
@@ -538,7 +545,8 @@ Response:
 ```json
 { "success": true, "message": "Updated week 2024W45", "movies_found": 10, "movies_added": 1, "partial": false, "region_status": [ ... ] }
 ```
-Every configured region is fetched (since v2.2.0). Other answers:
+Every configured region is fetched (since v2.2.0). A year before 2000 or after the current one, or a week outside 1–53, returns 400. Other answers:
+- Another update is running: `success: false`, `"Another update is in progress, please retry shortly"`.
 - A region failed but the week was written: `success: true`, `partial: true`, and the message names the regions, for example `"Updated week 2024W45; FR failed"`.
 - A week stored before v2.2.0 was kept because a region failed: `success: false`, `partial: true`, `"Kept the existing data for 2024W45; FR failed"`.
 - None of several regions had a chart that weekend (or one region's chart was empty): `success: false`, `"No data found for week 2024W45"`.
@@ -558,7 +566,7 @@ Every configured region is fetched (since v2.2.0). Other answers:
   "weekend_end": "2026-11-08",
   "movies": 10,
   "error": "...",
-  "carried_from": "2026-11-05T23:00:12"
+  "carried_from": "2026-11-11T23:00:12"
 }
 ```
 - `region`: the area code, `""` for US & Canada. `name`: the name the pages use.
@@ -595,7 +603,9 @@ Request:
 ```json
 { "dry_run": false, "rate_limit_delay": 250 }
 ```
-Server-Sent Events: the response is a text/event-stream; each event line starts with `data: { ... }\n\n` and includes stages like `scanning`, `fetching`, `updating`, and `complete`.
+`rate_limit_delay` is in milliseconds. With `dry_run: true` nothing is written; when entries need repair, the `complete` event reports `would_fix_movies` (a count) and `movies_found` (the titles found on TMDB). When nothing needs repair, the stream ends with a `complete` event saying `"No movies need repair"`, with `fixed_movies: 0` and `updated_weeks: 0`, dry run or not.
+
+Server-Sent Events: the response is a text/event-stream; each event line starts with `data: { ... }\n\n` and includes stages like `scanning`, `fetching`, `updating`, and `complete`. A failure, such as Radarr not being configured, sends `{"error": "..."}`.
 
 Since v2.2.0, for entries that store Box Office Mojo's IMDb ID (weeks built by v2.2.0 or later), the repair picks the TMDB film by that IMDb ID and does not store a film with another one.
 

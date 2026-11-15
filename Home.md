@@ -54,7 +54,7 @@ Boxarr is your automated bridge between the box office and your media library. I
     <td align="center">
       <img src="screenshots/overview.png" width="400"/>
       <br>
-      <b>Dashboard Overview</b>
+      <b>Movie Overview</b>
     </td>
     <td align="center">
       <img src="screenshots/last-week.png" width="400"/>
@@ -66,7 +66,7 @@ Boxarr is your automated bridge between the box office and your media library. I
     <td align="center">
       <img src="screenshots/setup.png" width="400"/>
       <br>
-      <b>Initial Setup Wizard</b>
+      <b>Setup Page</b>
     </td>
     <td align="center">
       <img src="screenshots/dashboard-light.png" width="400"/>
@@ -85,7 +85,7 @@ Boxarr is your automated bridge between the box office and your media library. I
 | **⚡ Auto-Add** | Automatically adds trending movies with customizable filters |
 | **🗂️ Genre Folders** | Organize movies into different folders based on genre |
 | **📱 Responsive UI** | Beautiful interface that works on all devices |
-| **🔄 Quality Management** | Easy quality upgrades with one-click actions |
+| **🔄 Quality Management** | Upgrade a movie to your upgrade quality profile from its card |
 | **📅 Scheduled Updates** | Set it and forget it - runs on your schedule |
 | **🚫 Ignore List** | Per-movie exclusion from auto-add |
 | **🌍 Box Office Regions** | Track up to 5 Box Office Mojo weekend charts at once, domestic or international, merged into one list per week with a tab per region (Box Office Mojo reports every region in USD) |
@@ -100,7 +100,7 @@ Before installing Boxarr, ensure you have:
 - ✅ **Radarr v3.0+** installed and configured
 - ✅ **Docker** (recommended) or Python 3.10+
 - ✅ Network access to Box Office Mojo
-- ✅ 100MB free disk space for application and data
+- ✅ Free disk space for the application and its data
 
 ## 🎯 Perfect For
 
@@ -130,7 +130,7 @@ This wiki is organized to help you find information quickly:
 Ready to automate your movie library? Start here:
 
 1. **[Choose your installation method](Installation-Guide)** - Docker or manual
-2. **[Follow the setup wizard](Initial-Setup)** - Connect to Radarr
+2. **[Complete the setup page](Initial-Setup)** - Connect to Radarr
 3. **[Configure your preferences](Configuration-Guide)** - Customize behavior
 4. **[Enjoy automated updates](Box-Office-Tracking)** - Sit back and relax!
 

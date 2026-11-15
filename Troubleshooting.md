@@ -32,9 +32,8 @@ All of these take effect since v2.1.2. If more than one is set, the order is `--
 ### Cannot Connect to Radarr
 
 #### Symptoms
-- "Connection refused" error
-- "Invalid API key" message
-- Timeout errors
+- **Test Connection** on the setup page leaves **Save Configuration** greyed out. The page does not show why; `POST /api/config/test` answers "Could not connect to Radarr. Check URL and API key."
+- `Failed to connect to Radarr` (for example connection refused) or `Radarr API error` (for example a timeout) in `/config/logs/boxarr.log`
 
 #### Solutions
 
@@ -46,7 +45,7 @@ curl http://radarr-ip:7878/api/v3/system/status?apikey=YOUR_API_KEY
 
 **2. Check network connectivity:**
 ```bash
-# From Boxarr container (if curl is available)
+# From the Boxarr container (the image includes curl)
 docker exec boxarr curl -sS http://radarr:7878 | head -c 200 || true
 ```
 
@@ -59,7 +58,7 @@ radarr:
 
 **4. Firewall/Security:**
 - Check firewall rules
-- Verify API key permissions
+- Verify the API key (see below)
 - If Radarr uses a self-signed HTTPS certificate, prefer HTTP internally or install a trusted cert on Radarr/reverse proxy (Boxarr does not expose a verify_ssl toggle).
 
 ### API Key Issues
@@ -89,7 +88,7 @@ radarr:
 ### No Current Week Data
 
 #### Causes
-- It's early in the week (data updates Tuesday)
+- Box Office Mojo has not published the chart yet: from Monday on, Boxarr asks for the weekend that has just ended (on Friday to Sunday, the weekend before). The default schedule runs on Wednesday.
 - Box Office Mojo is down
 - Network issues
 
@@ -97,11 +96,13 @@ radarr:
 
 1. **Trigger manual update:**
    - Setup (/setup) → Scheduler Debug → Trigger Now
+   - Or **Update Last Week** on the dashboard (/dashboard)
    - Or via API: `POST /api/scheduler/trigger`
 
-2. **Check data source:**
+2. **Check data source:** each fetch logs the chart URL it asks for.
    ```bash
-   curl -I https://www.boxofficemojo.com/weekly/
+   grep "Fetching box office data from" /config/logs/boxarr.log | tail -1
+   curl -I "<the URL from that line>"
    ```
 
 3. **Verify scheduler:**
@@ -133,9 +134,9 @@ The log or the run says `Box Office Mojo has no market 'UK' (did you mean GB?): 
 
 #### Solutions
 
-Boxarr retries each Box Office Mojo request up to 3 times (2s then 4s backoff). If it still times out, raise the timeout:
+Boxarr tries each weekend chart request up to 3 times (2s then 4s backoff) when it times out or cannot connect. If it still times out, raise the timeout (the setup page has no field for it):
 
-- **Config/settings**: increase `boxoffice_timeout` (seconds, range 5–600, default 120)
+- **`/config/local.yaml`**: set the top-level `boxoffice_timeout` (seconds, range 5–600, default 120) and restart
 - **Environment variable**: set `BOXOFFICE_TIMEOUT=300` and restart
 
 The Radarr request timeout is controlled separately by `radarr_timeout` (env `RADARR_TIMEOUT`). Both timeouts are preserved when you save configuration.
@@ -144,36 +145,33 @@ The Radarr request timeout is controlled separately by `radarr_timeout` (env `RA
 
 #### Common Mismatches
 
+Title matching ignores case, punctuation and a leading article, and handles a year in brackets ("Black Widow (2021)") and Roman numerals. A title that differs more can stay unmatched:
+
 | Box Office Title | Radarr Title | Issue |
 |-----------------|--------------|-------|
-| "F9: The Fast Saga" | "Fast & Furious 9" | Subtitle difference |
-| "Black Widow (2021)" | "Black Widow" | Year in title |
-| "The Suicide Squad" | "Suicide Squad" | Article difference |
+| "F9: The Fast Saga" | "Fast & Furious 9" | Different title |
 
 #### Solutions
 
-1. **IMDb matching:** Boxarr first tries to match by IMDb ID (extracted from Box Office Mojo release pages). If the release page is unavailable or lacks an IMDb link, matching falls back to title-based strategies.
+1. **IMDb matching:** Boxarr first tries to match by IMDb ID (extracted from Box Office Mojo release pages). If the release page is unavailable or lacks an IMDb link, matching falls back to title-based strategies. A title match to a library film with a different IMDb ID is refused.
 
-2. **Manual addition:**
-   - Click "Add to Radarr"
-   - Search TMDB
-   - Select correct movie
+2. **Add to Radarr:** press it on the film's card and confirm. Boxarr picks the film by the card's TMDB ID, else the title search result with Box Office Mojo's IMDb ID (or the card's year); there is no search dialog. If Radarr already has that film, nothing is added and the stored weeks are linked to it.
 
-3. **Add the movie manually in Radarr if needed**, then refresh the week:
+3. **Add the movie manually in Radarr if needed**, then refresh the week (or press **Regenerate** on the week's page):
    ```bash
    curl -X POST http://localhost:8888/api/scheduler/update-week \
      -H 'Content-Type: application/json' \
      -d '{"year": 2024, "week": 45}'
    ```
 
-4. **Check logs for details:**
+4. **Check logs for details** (`No match found` lines are logged at DEBUG only):
    ```bash
-   grep "Matching failed" /config/logs/boxarr.log
+   grep -E "Matched [0-9]+/|No match found|different IMDb ids" /config/logs/boxarr.log
    ```
 
 ### Missing Posters/TMDB IDs in Older Weeks
 
-If some entries in historical weeks lack posters or TMDB IDs:
+If some entries in historical weeks lack posters or TMDB IDs, the dashboard (/dashboard) shows a **Fix Missing Data** button that runs the repair below. From the command line:
 
 1. Preview the issue:
    ```bash
@@ -188,7 +186,7 @@ If some entries in historical weeks lack posters or TMDB IDs:
 
 ### A Week Page Won't Load
 
-If a single week's data file becomes truncated or corrupt (for example, an interrupted write), that week now returns a **404** ("Week data is unavailable or corrupted") instead of crashing the app with a 500, and the dashboard skips it when picking the most recent week. New week files are written atomically, so this is rare. Use the week's **Regenerate** button (or `POST /api/scheduler/update-week`) to rebuild it.
+If a single week's data file becomes truncated or corrupt (for example, an interrupted write), that week now returns a **404** ("Week data is unavailable or corrupted") instead of crashing the app with a 500. The dashboard leaves it out of its list, and the widget skips it when picking the most recent week. New week files are written atomically, so this is rare. The week's own **Regenerate** button is on the page that no longer loads, so rebuild it with **Update Historical Week** on the dashboard (or `POST /api/scheduler/update-week`).
 
 ## 🎬 Movie Management Issues
 
@@ -197,20 +195,20 @@ If a single week's data file becomes truncated or corrupt (for example, an inter
 #### Auto-Add Not Working
 
 1. **Verify auto-add is enabled:**
-   - Setup (/setup) → Auto-Add → Enable
+   - Setup (/setup) → Automation Settings → **Auto-Add Missing Movies**, then Save
 
 2. **Check filters:**
    - Genre filters might be excluding movies
    - Age rating filters active
    - **Maximum Movies to Add** reached: it counts the films actually added per run, across all regions (since v2.2.0)
-   - **Language filter** might be excluding non-English movies (check Settings → Filter → Language Filter). Whitelist mode is fail-closed and matches Radarr's own language names: if none of the whitelisted names exist in your Radarr's vocabulary, *every* auto-add is blocked and the log carries a `WARNING` naming the unmatchable entries.
+   - **Language filter** might be excluding non-English movies (check **Enable Language Filter** under Auto-Add Missing Movies in Setup → Automation Settings). Whitelist mode is fail-closed and matches Radarr's own language names: if none of the whitelisted names exist in your Radarr's vocabulary, *every* auto-add is blocked and the log carries a `WARNING` naming the unmatchable entries.
    - **Minimum weekend gross** threshold may be above the movie's weekend take (a domestic-sized threshold filters out an entire small-market chart)
    - **Ignore list** — the movie may be ignored (check `GET /api/movies/ignore`)
    - **IMDb ID mismatch** — when Box Office Mojo and TMDB disagree on the film's IMDb ID, auto-add skips it (since v2.2.0; see [Add to Radarr Refuses a Film](#add-to-radarr-refuses-a-film))
 
 3. **Review logs:**
    ```bash
-   grep "Auto-add" /config/logs/boxarr.log
+   grep -i "auto-add" /config/logs/boxarr.log
    tail -f /config/logs/boxarr.log | grep "Skipping"
    ```
 
@@ -234,15 +232,17 @@ Weeks stored before v2.2.0 do not store Box Office Mojo's IMDb ID; press **Regen
 
 #### Upgrade Not Available
 
-- Ensure upgrade profile is different from current
-- Check if movie is already at highest quality
-- Verify profile exists in Radarr
+- Turn on **Quality Upgrade Buttons** (Setup → Automation Settings)
+- The button only shows for a film whose quality profile is not already the upgrade profile. A week just rebuilt with **Regenerate** or **Update Week** treats the first Radarr profile whose name contains "Ultra" or "UHD" (in any case) or "2160" as the upgrade profile, and uses the configured name only if none does. Press **Refresh Radarr Status** on the Overview page, or wait for the next scheduled run, to check it against the configured name again.
+- Verify the upgrade profile exists in Radarr under exactly the name set in **Upgrade Quality Profile** (Setup → Radarr Settings). If it does not, pressing the button shows "Failed to upgrade: Unknown error".
 
 #### Upgrade Not Triggering Download
 
+Boxarr switches the film to the upgrade profile and asks Radarr to search for it. If nothing downloads:
+
 1. **Check Radarr settings:**
-   - Enable "Upgrade Until Quality Met"
-   - Verify cutoff settings
+   - Check that the upgrade profile allows upgrades
+   - Verify its cutoff
 
 2. **Manual search:**
    - Go to Radarr
@@ -253,11 +253,9 @@ Weeks stored before v2.2.0 do not store Box Office Mojo's IMDb ID; press **Regen
 
 ### Movies Going to Wrong Folder
 
-![Folder Mismatch](screenshots/folder-mismatch.png)
-
 #### Diagnosis
 
-1. **Check rule evaluation (logs):**
+1. **Check rule evaluation (logs):** `Using default root folder` lines are logged at DEBUG only.
    ```bash
    egrep -i "genre-mapped root folder|Using default root folder" /config/logs/boxarr.log
    ```
@@ -380,12 +378,11 @@ docker run -p 8889:8888 ...
 
 #### Permission Issues
 
-```bash
-# Set correct ownership for bind-mounted config directory
-chown -R 1000:1000 /path/to/config
-```
+The official image runs as root and does not use PUID/PGID env vars. If you run it as another user (`--user`, or `user:` in Compose), give that user the bind-mounted config directory:
 
-Ensure the directory is writable by the container’s user. (PUID/PGID env vars are not used by the official image.)
+```bash
+chown -R UID:GID /path/to/config
+```
 
 ### Container Crashes
 
@@ -459,6 +456,10 @@ Firewall checks:
 
 ### Settings Not Saving
 
+On the setup page, **Save Configuration** stays greyed out until **Test Connection** succeeds. A failed test greys it out, including the automatic test that runs when the page opens, and so does editing the Radarr URL or API key. Fix the connection and press Test Connection again.
+
+Save also tests the Radarr connection on the server. If that fails, nothing is saved and the save is refused with "Cannot save: Radarr connection failed". A setting that is also set by an environment variable (for example `BOXARR_FEATURES_AUTO_ADD`) is saved to the file, but the variable still wins.
+
 1. **Check permissions:**
   ```bash
   ls -la /config/local.yaml
@@ -466,7 +467,7 @@ Firewall checks:
 
 2. **Verify YAML syntax:**
    ```bash
-   docker exec boxarr python - <<'PY'
+   docker exec -i boxarr python - <<'PY'
    import yaml,sys
    yaml.safe_load(open('/config/local.yaml'))
    print('OK')
@@ -492,9 +493,9 @@ If configuration is corrupted:
 2. **Reset to default:**
    - Stop Boxarr
    - Delete `/config/local.yaml`. If there is also a `/config/config.yaml`, rename or delete it too: Boxarr reads it when there is no `local.yaml`, and the first save starts from it
-   - Start Boxarr and re-run setup at `/setup`
+   - Start Boxarr and re-run setup at `/setup`. In Docker the form then starts from the image's bundled `config/default.yaml`, which turns **Auto-Add Missing Movies** on
 
-3. **Reconfigure:** Use web UI setup wizard
+3. **Reconfigure:** Fill in the setup page again
 
 ### Settings in config.yaml Are Ignored
 

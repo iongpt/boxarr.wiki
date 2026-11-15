@@ -12,17 +12,19 @@ Before starting, you'll need:
 
 ### 1. Access Boxarr
 
-Navigate to `http://your-server:8888/setup` in your browser.
+Navigate to `http://your-server:8888/setup` in your browser. Until Radarr is configured, `http://your-server:8888` redirects there too.
 
 ### 2. Connect to Radarr
 
-1. **Enter your Radarr URL** - Include protocol and port (e.g., `http://192.168.1.100:7878`)
+In the **Radarr Connection** section:
+
+1. **Enter your Radarr URL** - Include protocol and port (e.g., `http://192.168.1.100:7878`). A fresh install prefills `http://localhost:7878`; inside a Docker container `localhost` is the Boxarr container itself, so use an address the container can reach, such as the host's IP or the Radarr container's name on a shared Docker network.
 2. **Paste your Radarr API Key** - 32-character key from Radarr settings
-3. **Click "Test Connection"** - Green status confirms successful connection
+3. **Click "Test Connection"** - A successful test shows the **Radarr Settings** section with the root folder and quality profile lists filled in, and enables **Save Configuration**. The page does not show the test's result as text: if Save stays greyed out, the test failed.
 
 ### 3. Configure Quality Settings
 
-After successful connection:
+After a successful test, the **Radarr Settings** section shows:
 
 1. **Select Root Folder** - Choose where movies will be stored
 2. **Choose Default Quality Profile** - Profile for new movies (e.g., HD-1080p)
@@ -30,23 +32,26 @@ After successful connection:
 
 ### 4. Save and Start
 
-Click **"Save Configuration"** at the bottom of the page.
+The same page also holds the automation, UI and advanced settings, and they are saved together. On a fresh install **Enable Automatic Updates** is on (Wednesday, 11:00 PM) and **Auto-Add Missing Movies** is ticked, so every update adds charting movies that are missing from Radarr (at most **Maximum Movies to Add** per run, 10 by default). Untick it before saving if you would rather add movies yourself.
 
-That's it! Boxarr will fetch current box office data and display it on the dashboard.
+Click **"Save Configuration"** at the bottom of the page. Boxarr writes `local.yaml` in its data directory (`/config` in Docker) and opens the Weeks page (**Boxarr Dashboard**).
+
+Saving does not fetch box office data. Click **Update Last Week** (or **Fetch Last Week's Data** while the page is empty) to load the latest weekend now, or wait for the scheduled update.
 
 ## Next Steps
 
-- **View Dashboard** - See current box office movies at `http://your-server:8888`
-- **Manual Operations** - Add missing movies or upgrade quality from the dashboard
+- **Browse Movies** - `http://your-server:8888` opens **Movie Overview** (**Movies** in the menu); **Weeks** lists each weekly report
+- **Manual Operations** - Use **Add to Radarr** and the upgrade button on the movie cards, on the Movies page or on a week's page
 - **Advanced Configuration** - See [Configuration Guide](Configuration-Guide) for all settings including automation, filters, and scheduling
 
 ## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| Connection refused | Verify Radarr is running and accessible |
-| Invalid API key | Double-check the key from Radarr settings |
+| Radarr not reachable | Verify Radarr is running and accessible |
+| Wrong API key | Double-check the key from Radarr settings |
 | No quality profiles | Ensure profiles exist in Radarr |
+| Save Configuration is greyed out | Run **Test Connection** until it succeeds. On a new setup, and after you change the URL or API key, Save stays disabled until a test passes |
 
 For detailed configuration options, see the [Configuration Guide](Configuration-Guide).
 

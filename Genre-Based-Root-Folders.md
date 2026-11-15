@@ -10,36 +10,35 @@ Genre-Based Root Folders allow you to:
 - **Control access** to specific content
 - **Organize libraries** for multiple users
 
-![Genre Folders Overview](screenshots/genre-folders-overview.png)
+The rules apply to every movie Boxarr adds to Radarr, whether from the **Add to Radarr** button or by auto-add.
 
 ## 🚀 Quick Setup
 
 ### Enable the Feature
 
-1. Navigate to **Settings → Advanced**
-2. Toggle **"Enable Genre-Based Root Folders"**
-3. Configure your rules
-4. Save settings
-
-![Enable Genre Folders](screenshots/enable-genre-folders.png)
+1. Open **Settings** and expand **Advanced Settings** at the bottom of the page
+2. Tick **Enable Genre-Based Organization**
+3. Add your rules
+4. Click **Save Configuration**
 
 ## 📝 Configuration
 
 ### Web Interface Setup
 
-Access the configuration at **Settings → Advanced → Genre-Based Root Folders**:
-
-![Genre Folders Config UI](screenshots/genre-folders-ui.png)
+The controls are under **Settings → Advanced Settings → Genre-Based Root Folders (Optional)**. The **Add New Rule** and **Active Rules** panels appear once **Enable Genre-Based Organization** is ticked.
 
 ### Adding Rules
 
-Click **"Add Rule"** and configure:
+In **Add New Rule**, pick the genres and the folder, then click **+ Add Rule**:
 
 | Field | Description | Example |
 |-------|-------------|---------|
-| **Genres** | One or more genres (comma-separated) | `Horror, Thriller` |
-| **Root Folder** | Destination path | `/movies/scary` |
-| **Priority** | Order of evaluation (0 = highest) | `0` |
+| **Select Genres** | One or more genres from the list (hold Ctrl or Cmd to select several) | `Horror`, `Thriller` |
+| **Target Folder** | One of Radarr's root folders; ↻ reloads the list | `/movies/scary` |
+
+A new rule goes to the bottom of **Active Rules**, which shows each rule's genres, target folder and priority (its position, 0 = top). Use ↑ and ↓ to reorder rules and ✕ to remove one. Nothing is stored until you click **Save Configuration**.
+
+A save that leaves no rules at all keeps the rules already stored. To stop using every rule, untick **Enable Genre-Based Organization** and save. To delete them all, remove the entries under `mappings:` in `/config/local.yaml` and restart.
 
 ### YAML Configuration
 
@@ -89,7 +88,7 @@ radarr:
 
 - **Genres** are compared with the movie's genres ignoring case, so use the TMDB names listed below (for example `Science Fiction`, not `Sci-Fi`).
 - **Order decides**: `priority` is only the rule's position (0 = first). Saving the setup page renumbers it to match the list order.
-- **`root_folder`** must be a root folder in Radarr. If it is not, the movie goes to the default root folder and a WARNING is logged.
+- **`root_folder`** must be a root folder in Radarr, written exactly as Radarr lists it (the **Target Folder** list shows them). If it is not, the movie goes to the default root folder and a WARNING is logged.
 - There are no other options, per rule or global. Restart Boxarr after editing the file.
 
 Most examples below show only the `mappings:` list; the ones under **Examples** at the end are complete.
@@ -130,10 +129,12 @@ Here are the standard TMDB genres you can use:
 graph TD
     A[New Movie to Add] --> B{Genre Rules Enabled?}
     B -->|No| C[Use Default Root Folder]
-    B -->|Yes| D[Get Movie Genres from TMDB]
+    B -->|Yes| D[Get Movie Genres from the TMDB Lookup via Radarr]
     D --> E[Evaluate Next Rule, Top to Bottom]
     E --> F{Rule Match?}
-    F -->|Yes| G[Use Matched Folder]
+    F -->|Yes| J{Folder Is a Radarr Root Folder?}
+    J -->|Yes| G[Use Matched Folder]
+    J -->|No - WARNING logged| C
     F -->|No| H{More Rules?}
     H -->|Yes| E
     H -->|No| C
@@ -144,8 +145,6 @@ graph TD
 ### Priority System
 
 Rules are evaluated top to bottom, and the first rule that matches any of the movie's genres wins. `priority` is the rule's position (0 = first); reorder rules with the up/down buttons on the setup page, or by moving them in the list:
-
-![Priority Evaluation](screenshots/priority-evaluation.png)
 
 **Example Movie:** "The Conjuring" with genres [Horror, Thriller]
 
@@ -167,23 +166,23 @@ mappings:
 
 ### Family Media Server
 
-Separate adult content from family-friendly:
+Separate adult content from family-friendly. The adult rule comes first: a rule matches any one of the movie's genres, so with the kids rule first a horror adventure would land in `/media/kids`.
 
 ```yaml
 mappings:
+  # Adult content
+  - genres: ["Horror", "Thriller", "Crime"]
+    root_folder: "/media/adults"
+    priority: 0
+
   # Kids can access this
   - genres: ["Animation", "Family", "Adventure"]
     root_folder: "/media/kids"
-    priority: 0
+    priority: 1
 
   # Teens section
   - genres: ["Action", "Comedy", "Romance"]
     root_folder: "/media/teens"
-    priority: 1
-
-  # Adult content
-  - genres: ["Horror", "Thriller", "Crime"]
-    root_folder: "/media/adults"
     priority: 2
 ```
 
@@ -193,7 +192,7 @@ Distribute across different storage devices:
 
 ```yaml
 mappings:
-  # 4K content on SSD
+  # Action, sci-fi and adventure on the SSD
   - genres: ["Action", "Science Fiction", "Adventure"]
     root_folder: "/ssd/movies"
     priority: 0
@@ -206,31 +205,9 @@ mappings:
   # Everything else goes to the Root Folder setting (radarr.root_folder), e.g. /hdd/movies
 ```
 
-### Language/Region Organization
-
-Organize by content origin:
-
-```yaml
-mappings:
-  # Anime and Asian cinema
-  - genres: ["Animation"]
-    root_folder: "/movies/anime"
-    priority: 0
-
-  # Bollywood
-  - genres: ["Music", "Romance", "Drama"]
-    root_folder: "/movies/bollywood"
-    priority: 1
-
-  # European cinema
-  - genres: ["Drama", "History"]
-    root_folder: "/movies/european"
-    priority: 2
-```
-
 ## ⚙️ Advanced Configuration
 
-### Conditional Rules
+### Movies With Several Genres
 
 A rule matches when the movie has **any** of its genres; there is no option to require all of them. A horror comedy therefore goes to whichever rule listing Horror or Comedy comes first:
 
@@ -294,18 +271,12 @@ log_level: "DEBUG"
 View logs at `/config/logs/boxarr.log`:
 
 ```
-INFO: Using genre-mapped root folder for Dune (genres: Science Fiction, Adventure): /movies/scifi
-WARNING: Genre-mapped root folder /movies/scary not available in Radarr, falling back to default
-DEBUG: Using default root folder for Unknown: /movies/general
+2026-11-11 23:00:41,512 - src.core.root_folder_manager - INFO - Using genre-mapped root folder for Dune (genres: Science Fiction, Adventure): /movies/scifi
+2026-11-11 23:00:44,087 - src.core.root_folder_manager - WARNING - Genre-mapped root folder /movies/scary not available in Radarr, falling back to default
+2026-11-11 23:00:44,088 - src.core.root_folder_manager - DEBUG - Using default root folder for Smile 2: /movies/general
 ```
 
 See [Troubleshooting](Troubleshooting#enable-debug-logging) for every way to set the log level and which one wins.
-
-### Statistics
-
-View folder distribution in the dashboard:
-
-![Folder Statistics](screenshots/folder-stats.png)
 
 ## 🚨 Troubleshooting
 
@@ -313,51 +284,48 @@ View folder distribution in the dashboard:
 
 | Issue | Cause | Solution |
 |-------|-------|----------|
-| **Movies going to wrong folder** | Rule priority incorrect | Reorder rules, check priority |
-| **Folder not found in Radarr** | Path doesn't exist | Add root folder to Radarr first |
-| **No genre information** | TMDB lookup failed | Check internet, retry manual add |
-| **All movies to default** | Rules not matching | Check genre spelling, enable logging |
+| **Movies going to wrong folder** | An earlier rule matches one of the movie's other genres | Move the right rule up (↑ on the setup page, or earlier in the YAML list) |
+| **Folder not found in Radarr** | The rule's path is not a Radarr root folder | Add the root folder to Radarr first, and use the path exactly as Radarr lists it |
+| **No genre information** | The TMDB lookup returned no genres for the movie | The movie goes to the default root folder; move it in Radarr if needed |
+| **All movies to default** | Feature not enabled, or rules not matching | Check that **Enable Genre-Based Organization** is ticked, check genre spelling, enable debug logging |
 
 ### Validation
 
 Test your configuration:
 
-1. **Dry Run Mode**: Test without adding movies
-2. **Check Logs**: Enable debug logging
-3. **Manual Test**: Add one movie manually
-4. **Verify Paths**: Ensure folders exist in Radarr
+1. **Check Logs**: Enable debug logging
+2. **Manual Test**: Add one movie with **Add to Radarr**
+3. **Verify Paths**: Make sure each rule's folder appears in the **Target Folder** dropdown, which lists Radarr's root folders. **Active Rules** marks a missing folder with ⚠, but only once the list has been redrawn after the folders have loaded (for example after you add or move a rule). Right after the page loads, a missing ⚠ proves nothing
 
-### Rule Testing
+### Checking Rules With the API
 
-Use the test interface:
+The setup page has no way to test rules. To see which folder a list of genres maps to, ask the API:
 
-![Rule Testing](screenshots/rule-testing.png)
+```bash
+curl -X POST http://localhost:8888/api/movies/root-folders/suggest \
+  -H 'Content-Type: application/json' \
+  -d '["Horror", "Thriller"]'
+```
 
-1. Enter movie genres
-2. Click "Test Rules"
-3. See which folder would be selected
-4. Adjust rules as needed
+```json
+{ "suggested": "/movies/scary", "default": "/movies/general", "reason": "genre_mapping" }
+```
+
+`suggested` is `null` (with `"reason": "no_mapping"`) when no rule matches, when the matching rule's folder is the default one, or when the feature is off. It uses the rules Boxarr is running with (restart after editing the file by hand) and does not check that the folder exists in Radarr.
 
 ## 🎯 Best Practices
 
 ### Organization Tips
 
 1. **Start Simple**: Begin with 3-4 basic rules
-2. **Use Priority Wisely**: Most specific rules first
+2. **Order Matters**: Put the most specific rules first
 3. **Plan Storage**: Consider drive space per genre
-4. **Document Rules**: Comment your configuration
+4. **Document Rules**: Keep notes outside `local.yaml`; saving from the setup page rewrites the file and drops YAML comments
 5. **Regular Review**: Adjust based on usage
-
-### Performance Considerations
-
-- **Rule Count**: Keep under 20 rules
-- **Genre Lists**: Minimize genres per rule
-- **Path Validation**: Cache folder checks
-- **Logging**: Disable debug in production
 
 ### Maintenance
 
-1. **Review Monthly**: Check folder distribution
+1. **Review Monthly**: Check that new movies landed in the folders you expected
 2. **Clean Up**: Remove unused rules
 3. **Update Paths**: When storage changes
 4. **Backup Config**: Before major changes
@@ -414,22 +382,21 @@ radarr:
         priority: 4
 ```
 
-A rule sets only the folder: it has no quality profile, age-rating or other options.
+A rule sets only the folder: it has no quality profile, age-rating or other options. It matches on genre only, not on language or country; the auto-add [Language Filter](Configuration-Guide#language-filter) can skip movies by original language.
 
 ## 🔗 Related Features
 
-- **[Auto-Add Movies](Auto-Add-Movies)**: Works with genre folders
-- **[Quality Profiles](Quality-Profiles)**: Per-genre quality settings
-- **[Advanced Filters](Advanced-Filters)**: Genre-based filtering
-- **[API Reference](API-Reference)**: Programmatic folder management
+- **[Auto-Add Missing Movies](Configuration-Guide#auto-add-missing-movies)**: Auto-added movies use the genre rules too
+- **[Genre Filter](Configuration-Guide#filter-settings)**: Skip movies by genre when auto-adding
+- **[API Reference](API-Reference#root-folder-helpers)**: List Radarr's root folders and test a genre list
 
 ## 🆘 Getting Help
 
-- Check [FAQ](FAQ#genre-folders)
-- Review [Troubleshooting](Troubleshooting#folders)
+- Check the [FAQ](FAQ) (Genre Folders Questions)
+- Review [Troubleshooting](Troubleshooting) (Genre Folder Issues)
 - Ask in [Discussions](https://github.com/iongpt/boxarr/discussions)
 - Report [Issues](https://github.com/iongpt/boxarr/issues)
 
 ---
 
-[← Auto-Add Movies](Auto-Add-Movies) | [Home](Home) | [Advanced Filters →](Advanced-Filters)
+[← Configuration Guide](Configuration-Guide) | [Home](Home)

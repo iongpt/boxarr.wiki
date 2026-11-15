@@ -10,8 +10,8 @@ Before installing Boxarr, ensure you have:
 |------------|---------|-------|
 | **Radarr** | v3.0+ | Must be installed and accessible |
 | **Python** | 3.10+ | Only for manual installation |
-| **Docker** | 20.10+ | Recommended installation method |
-| **Storage** | 100MB+ | For application and data |
+| **Docker** | Any recent version | Recommended installation method; images are published for `linux/amd64` and `linux/arm64` |
+| **Storage** | — | The image or app, plus the data directory (history, and logs that rotate at up to 100MB) |
 | **Network** | Internet | Access to Box Office Mojo |
 
 ## 🐳 Docker Installation (Recommended)
@@ -26,8 +26,6 @@ docker run -d \
   -e TZ=America/New_York \
   ghcr.io/iongpt/boxarr:latest
 ```
-
-![Docker Running](screenshots/docker-running.png)
 
 ### Docker Compose (Preferred)
 
@@ -67,14 +65,12 @@ docker-compose ps
 docker-compose logs -f boxarr
 ```
 
-![Docker Compose Status](screenshots/docker-compose-status.png)
-
 ### Docker Installation Options
 
 | Environment Variable | Description | Default | Example |
 |---------------------|-------------|---------|---------|
 | `TZ` | Timezone for scheduler; wins over `boxarr.scheduler.timezone` in `local.yaml` ([details](Configuration-Guide#scheduler-timezone)) | _(unset: the scheduler uses `America/New_York`)_ | `America/New_York` |
-| `PORT` | Override web interface port | 8888 | `9999` |
+| `PORT` | Override web interface port (`BOXARR_PORT` also works and wins over `PORT`) | 8888 | `9999` |
 | `RADARR_API_KEY` | Radarr API key (overrides config file) | _(empty)_ | `abc123...` |
 | `BOXARR_DATA_DIRECTORY` | Data storage directory | `/config` | `/data/boxarr` |
 | `BOXARR_URL_BASE` | URL base for reverse proxy | _(empty)_ | `boxarr` |
@@ -88,10 +84,8 @@ docker-compose logs -f boxarr
 
 ### System Requirements
 
-- **OS**: Linux, macOS, or Windows
+- **OS**: Linux or macOS. Native Windows is not supported: Boxarr installs asyncio signal handlers at startup, which Windows does not provide, so it exits. Use Docker on Windows.
 - **Python**: 3.10 or higher
-- **RAM**: 256MB minimum
-- **CPU**: Any x86_64 or ARM64
 
 ### Step-by-Step Installation
 
@@ -106,22 +100,17 @@ cd boxarr
 
 ```bash
 python -m venv venv
-
-# On Linux/macOS:
 source venv/bin/activate
-
-# On Windows:
-venv\Scripts\activate
 ```
 
 3. **Install dependencies:**
 
 ```bash
-# Production installation
-pip install -r requirements.txt
+# Runtime dependencies only
+pip install -r requirements-prod.txt
 
-# Or development installation with extras
-pip install -e ".[dev,docs]"
+# Or runtime plus the test, lint and docs tools
+pip install -r requirements.txt
 ```
 
 4. **Create configuration directory:**
@@ -133,10 +122,10 @@ mkdir -p config
 5. **Run Boxarr:**
 
 ```bash
-python -m src.main
+BOXARR_DATA_DIRECTORY="$PWD/config" python -m src.main
 ```
 
-![Manual Installation Success](screenshots/manual-install-success.png)
+Run it from the repository root (Boxarr loads its web assets from `src/web` relative to the working directory), and set `BOXARR_DATA_DIRECTORY`. Without it, the bundled `config/default.yaml` points the data directory at `/config`: the setup page saves `local.yaml` there (or fails if `/config` is not writable), Boxarr does not read it back, and only the logs stay in `./config/logs`.
 
 ### Running as a Service (Linux)
 
@@ -153,6 +142,7 @@ User=your-username
 Group=your-group
 WorkingDirectory=/path/to/boxarr
 Environment="PATH=/path/to/boxarr/venv/bin"
+Environment="BOXARR_DATA_DIRECTORY=/path/to/boxarr/config"
 ExecStart=/path/to/boxarr/venv/bin/python -m src.main
 Restart=on-failure
 RestartSec=10
@@ -172,18 +162,7 @@ sudo systemctl status boxarr
 
 ## 🚢 Kubernetes Installation
 
-### Using Helm Chart
-
-```bash
-# Add the repository
-helm repo add boxarr https://iongpt.github.io/boxarr-helm
-helm repo update
-
-# Install with custom values
-helm install boxarr boxarr/boxarr \
-  --set ingress.enabled=true \
-  --set ingress.host=boxarr.yourdomain.com
-```
+Boxarr does not ship a Helm chart; deploy the Docker image with your own manifests.
 
 ### Manual Kubernetes Deployment
 
@@ -251,7 +230,7 @@ docker-compose up -d
 ```bash
 cd /path/to/boxarr
 git pull origin main
-pip install -r requirements.txt --upgrade
+pip install -r requirements-prod.txt --upgrade
 # Restart the application
 ```
 
@@ -272,9 +251,9 @@ docker build -t boxarr:local .
 docker buildx create --name mybuilder --use
 docker buildx inspect --bootstrap
 
-# Build for multiple platforms
+# Build for the platforms the published image covers
 docker buildx build \
-  --platform linux/amd64,linux/arm64,linux/arm/v7 \
+  --platform linux/amd64,linux/arm64 \
   -t boxarr:multiarch \
   --load .
 ```
@@ -285,9 +264,7 @@ After installation, verify Boxarr is running correctly:
 
 1. **Check the web interface:**
    - Navigate to `http://your-server:8888`
-   - You should see the setup wizard
-
-   ![Setup Wizard](screenshots/setup-wizard.png)
+   - Until Radarr is configured, you are redirected to the setup page (`/setup`)
 
 2. **Check the logs:**
    ```bash
@@ -312,8 +289,8 @@ After installation, verify Boxarr is running correctly:
 | **Port 8888 already in use** | Change port mapping: `-p 8889:8888` |
 | **Permission denied errors** | Make sure the mounted config directory is writable by the container (the image ignores PUID/PGID) |
 | **Cannot connect to UI** | Check firewall rules, ensure container is running |
-| **Module not found errors** | Ensure all dependencies are installed |
-| **Config not persisting** | Verify volume mount path is correct |
+| **Module not found errors** | Install the dependencies with `pip install -r requirements-prod.txt` in the active venv, and start Boxarr from the repository root |
+| **Config not persisting** | Verify volume mount path is correct. Manual install: set `BOXARR_DATA_DIRECTORY`; without it Boxarr saves to `/config` |
 
 ### Getting Help
 
@@ -330,7 +307,7 @@ Once Boxarr is installed and running:
 
 1. **[Complete Initial Setup](Initial-Setup)** - Connect to Radarr
 2. **[Configure Settings](Configuration-Guide)** - Customize behavior
-3. **[Enable Auto-Add](Configuration-Guide#automation-settings)** - Automate movie additions
+3. **[Review Auto-Add](Configuration-Guide#auto-add-missing-movies)** - On by default; set its filters and limit, or turn it off
 4. **[Setup Scheduler](Configuration-Guide#automation-settings)** - Configure automatic updates
 
 ---

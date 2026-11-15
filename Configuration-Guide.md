@@ -1,6 +1,6 @@
 # Configuration Guide
 
-Complete reference for all Boxarr configuration options available through the web interface at `http://your-server:8888/setup` or `/settings`.
+Reference for Boxarr's settings page, `http://your-server:8888/setup` (the **Settings** link in the navigation bar; `/settings` redirects there), and for the settings that are only in the settings file or the environment.
 
 ![Boxarr Settings Page](screenshots/setup.png)
 
@@ -9,13 +9,13 @@ Complete reference for all Boxarr configuration options available through the we
 The first section establishes the connection to your Radarr instance.
 
 ### Radarr URL
-- **Field**: Text input for your Radarr server address
+- **Field**: URL input for your Radarr server address
 - **Format**: `http://[host]:[port]` or `https://[host]:[port]`
 - **Examples**: 
   - `http://192.168.1.100:7878`
   - `https://radarr.mydomain.com`
   - `http://radarr:7878` (Docker network)
-- **Note**: Include the protocol (http/https) and port number
+- **Note**: Include the protocol (http/https), and the port unless Radarr is reached on the protocol's default port
 
 ### Radarr API Key
 - **Field**: Password input for authentication token
@@ -34,18 +34,20 @@ The first section establishes the connection to your Radarr instance.
 - **Note**: Preserved across configuration saves (along with the Box Office timeout)
 
 ### Test Connection Button
-- **Purpose**: Verify Radarr connection before saving
-- **Success**: Green checkmark appears
-- **Failure**: Red error message with details
-- **Always test** before saving configuration
+- **Purpose**: Verify the Radarr connection and load Radarr's root folders and quality profiles
+- **Success**: The **Radarr Settings** section appears with the root folder and quality profile dropdowns filled in, and **Save Configuration** is enabled
+- **Failure**: **Save Configuration** is disabled. The test's error text is not shown on the page, so check the URL (protocol and port) and the API key
+- **New setup**: **Save Configuration** is disabled until a test succeeds
+- **Existing setup**: The test runs by itself when the page opens
+- **After editing the URL or the key**: **Save Configuration** is disabled and the **Radarr Settings** section is hidden until the next successful test
 
 ## Quality Settings
 
-Configure how movies are added to your library.
+Configure how movies are added to your library. On the page this section is titled **Radarr Settings**; on a new setup it appears after a successful **Test Connection**.
 
 ### Root Folder
 - **Field**: Dropdown selector
-- **Options**: Populated from Radarr's configured root folders
+- **Options**: Populated from Radarr's configured root folders by **Test Connection**
 - **Purpose**: Default storage location for new movies
 - **Example**: `/movies`, `/media/movies`, `/mnt/storage/movies`
 - **Note**: Can be overridden by genre-based folders (see below)
@@ -53,27 +55,26 @@ Configure how movies are added to your library.
 ### Default Quality Profile
 - **Field**: Dropdown selector
 - **Options**: Populated from Radarr's quality profiles
-- **Purpose**: Quality profile used when automatically adding movies
-- **Common Options**:
+- **Purpose**: Quality profile used when Boxarr adds a movie, automatically or with **Add to Radarr**
+- **Typical names** (the list is whatever profiles your Radarr has):
   - `HD-1080p` - Standard high definition
   - `HD-720p` - Lower quality, smaller files
   - `Ultra-HD` - 4K quality
-  - `Remux` - Highest quality
 - **Recommendation**: Choose based on storage capacity and bandwidth
 
 ### Upgrade Quality Profile (Optional)
 - **Field**: Dropdown selector
-- **Default**: Ultra-HD
+- **Default**: Ultra-HD (also used when the dropdown is left at "Select upgrade quality...")
 - **Purpose**: Profile used when manually upgrading a movie's quality
-- **Usage**: Applied when clicking "Upgrade" button on dashboard
+- **Usage**: Applied by the **Upgrade to Ultra-HD** button on weekly-page and Overview cards (see [Quality Upgrade Buttons](#quality-upgrade-buttons))
 - **Best Practice**: Set higher than default profile
 
 ### Minimum Availability (Optional)
-- **Field**: Checkbox to enable + dropdown selector
+- **Field**: Checkbox ("Set minimum availability") + dropdown selector
 - **Default**: Disabled
-- **Options**: `announced`, `inCinemas`, `released`
+- **Options**: Announced, In Cinemas, Released (saved as `announced`, `inCinemas`, `released`)
 - **Purpose**: Set the minimum availability status when adding movies to Radarr
-- **When disabled**: Radarr's own default applies
+- **When disabled**: Boxarr does not set a minimum availability on the movies it adds
 - **Use Case**: Set to `released` to only search for movies after their physical/digital release
 
 ## Automation Settings
@@ -88,7 +89,7 @@ Control automatic movie additions and scheduling.
 - **Applies at once**: Turning it on or off takes effect when you save, with no restart (since v2.2.0). With it off, **Trigger Now** still works
 
 ### Update Day and Update Time
-- **Fields**: Two dropdowns. **Update Day** offers Monday to Sunday; **Update Time** offers 10:00 PM, 11:00 PM and 12:00 AM to 3:00 AM
+- **Fields**: Two dropdowns, shown while **Enable Automatic Updates** is checked. **Update Day** offers Monday to Sunday; **Update Time** offers 10:00 PM, 11:00 PM and 12:00 AM to 3:00 AM
 - **Setting**: Both are saved as one cron expression, `boxarr.scheduler.cron` (env `BOXARR_SCHEDULER_CRON`)
 - **Default**: `0 23 * * 2`, which is **Wednesday** at 11:00 PM. Boxarr reads the cron with APScheduler, which numbers the days from Monday=0 to Sunday=6 (crontab starts at Sunday=0), so `2` is Wednesday
 - **Purpose**: When the automatic update runs. It fetches the most recent complete weekend, as of the date in the scheduler timezone
@@ -108,21 +109,24 @@ Control automatic movie additions and scheduling.
 
 ### Auto-Add Missing Movies
 - **Field**: Checkbox
+- **Setting**: `boxarr.features.auto_add`
+- **Default**: Checked on a new install: the bundled `config/default.yaml`, which Boxarr reads while there is no settings file yet (see [Settings Files](#settings-files)), turns it on
 - **Purpose**: Automatically add movies not in your library
-- **Works with**: Enable Automatic Updates setting
+- **Applies to**: Every update: the scheduled run, **Trigger Now** and **Update Last Week**, and a week fetched with **Update Week** or **Regenerate**. It does not depend on **Enable Automatic Updates**
+- **Options**: The auto-add options below, from **Maximum Movies to Add** through **Minimum Weekend Gross**, are shown only while this box is checked
 - **Caution**: Can add many movies if not filtered
 
 ## Filter Settings
 
-Control which movies are automatically added.
+On the page, these settings are part of the **Automation Settings** section (Box Office Timeout has no input). The fetch limit and the regions decide which charts are read; the options from [Maximum Movies to Auto-Add](#maximum-movies-to-auto-add) through [Minimum Weekend Gross](#minimum-weekend-gross), and Auto-Tag, control which movies are automatically added and how.
 
 ### Box Office Fetch Limit
 - **Field**: Dropdown ("Box Office Fetch Limit (per region)")
 - **Setting**: `boxarr.features.box_office_limit`
 - **Default**: 10
-- **Range**: 1–30
+- **Range**: The dropdown offers 5, 10, 15, 20, 25 or 30; the setting in `local.yaml` accepts 1–30
 - **Purpose**: Number of movies to fetch from **each** region's Box Office Mojo chart every week (per region since v2.2.0): with 10 and 3 regions, up to 30 chart rows are read
-- **Note**: This controls the total movies displayed, not just auto-added ones
+- **Note**: This controls the movies the weekly pages list, not just the ones that can be auto-added
 
 ### Box Office Regions
 - **Field**: Searchable checkbox list ("Box Office Regions"). Search by name, area code, or a common name such as `uk`, `usa` or `holland`. The regions you selected are listed first, in your order, and the status line reads "N of 5 selected"
@@ -157,16 +161,17 @@ boxarr:
 - **Unknown codes**: A code must be two ASCII letters. A two-letter code that is not in Boxarr's list is kept, and the picker shows it checked as "UK (not in list)". For `UK` it adds "did you mean GB?": Box Office Mojo files the United Kingdom under `GB`. A code Box Office Mojo has no market for fails that region on every run.
 
 ### Box Office Timeout
-- **Setting**: `boxoffice_timeout` (env `BOXOFFICE_TIMEOUT`)
+- **Setting**: `boxoffice_timeout` (env `BOXOFFICE_TIMEOUT`) — configuration/environment only, there is no input for it on the setup page
 - **Default**: 120 seconds
 - **Range**: 5–600 seconds
 - **Purpose**: HTTP timeout for requests to Box Office Mojo
-- **Retries**: Each fetch is attempted up to 3 times, with a 2s then 4s backoff between attempts, before failing
+- **Retries**: A fetch that times out or cannot connect is attempted up to 3 times, with a 2s then 4s backoff between attempts, before failing. An error response from Box Office Mojo is not retried
 - **When to increase**: Slow networks or when Box Office Mojo is responding slowly
 - **Note**: Preserved across configuration saves (along with the Radarr timeout)
 
 ### Maximum Movies to Auto-Add
-- **Field**: Dropdown
+- **Field**: Dropdown ("Maximum Movies to Add")
+- **Setting**: `boxarr.features.auto_add_options.limit`
 - **Default**: 10 movies
 - **Range**: 1–30
 - **Purpose**: At most X movies are added per run, across all your regions, in chart order
@@ -174,24 +179,26 @@ boxarr:
 - **Radarr outage**: A run stops adding after three films in a row that Radarr failed on (a timeout, a refused connection, a rejected API key or a server error)
 - **Example**: Set to 5 to add at most 5 movies per run
 
-### Enable Genres Filter
-- **Field**: Checkbox
+### Enable Genre Filter
+- **Field**: Checkbox ("Enable Genre Filter")
+- **Default**: Disabled, Blacklist mode
 - **Purpose**: Filter movies by genre
 - **When Enabled**: Shows genre selection options
 - **Options When Enabled**:
-  - **Filter Inputs**: Text fields for genres
-  - **Include/Exclude modes**: Choose whitelist or blacklist approach
+  - **Filter Mode**: Radio buttons, **Whitelist** or **Blacklist**
+  - **Genres**: A checkbox for each of 19 genres
 
-### Filter Inputs (Genres)
-- **Include**: Only add movies with these genres
-- **Exclude**: Don't add movies with these genres
-- **Format**: Comma-separated list
-- **Examples**: `Action, Adventure, Sci-Fi`
-- **Case**: Case-insensitive matching
+### Allowed / Excluded Genres
+- **Whitelist** ("Allowed Genres"): Only add movies with at least one of the checked genres
+- **Blacklist** ("Excluded Genres"): Don't add movies with any of the checked genres
+- **Genres offered**: Action, Adventure, Animation, Comedy, Crime, Documentary, Drama, Family, Fantasy, History, Horror, Music, Mystery, Romance, Science Fiction, TV Movie, Thriller, War, Western
+- **Matching**: Against the genre names Radarr's lookup reports for the movie, exactly as written
+- **Nothing checked**: The filter lets every movie through
+- **Settings**: `boxarr.features.auto_add_options.genre_filter_enabled` / `genre_filter_mode` / `genre_whitelist` / `genre_blacklist`. Whitelist and blacklist selections are stored separately
 
 ### Enable Age Rating Filter
 - **Field**: Checkbox
-- **Purpose**: Filter movies by MPAA rating
+- **Purpose**: Filter movies by age rating, the certification Radarr's lookup reports for the movie (such as `PG-13`)
 - **When Enabled**: Shows rating checkboxes
 - **Available Ratings**:
   - G - General Audiences
@@ -203,16 +210,17 @@ boxarr:
 
 ### Allowed Age Ratings
 - **Type**: Multiple checkboxes
-- **Default**: PG-13, R checked
+- **Default**: None checked
 - **Purpose**: Only add movies with selected ratings
-- **Note**: Multiple selections allowed
+- **Note**: Multiple selections allowed. With none checked, every movie passes. A movie with no rating passes too
 
 ### Ignore Re-releases
 - **Field**: Checkbox
+- **Default**: Disabled
 - **Purpose**: Skip older movies being re-released
-- **Logic**: Ignores movies released before (current year - 1)
-- **Example**: In 2024, skips movies released before 2023
-- **Use Case**: Avoid duplicate additions of classic re-releases
+- **Logic**: Skips movies released before the year before the fetched week's year
+- **Example**: Fetching a 2024 week skips movies released before 2023, whether it runs in 2024 or later
+- **Use Case**: Keep classics that return to cinemas from being added
 
 ### Language Filter
 - **Field**: Checkbox to enable + mode selector + searchable language picker
@@ -227,10 +235,10 @@ boxarr:
 - **Suggestions**: Chips above the list suggest the languages a local production from the selected **Box Office Regions** is usually tagged with (for example Japanese for Japan), combined across all selected regions. They are suggestions only — nothing is selected on your behalf.
 - **Matching**: Names are compared against Radarr's `originalLanguage.name` for the movie, taken from Radarr's own lookup — *not* TMDB ISO codes. A name Radarr never reports can never match.
 - **Legacy values**: Alternate spellings in an existing config are mapped onto Radarr's names on load: `Mandarin` and `Cantonese` → `Chinese`, `Farsi` → `Persian`, `Filipino` → `Tagalog`, `Brazilian Portuguese` → `Portuguese (Brazil)`, `Latin American Spanish` → `Spanish (Latino)`, `Castilian` → `Spanish`.
-- **Whitelist mode is fail-closed**: a movie is auto-added only if its language matches an entry. If *none* of the whitelisted names exist in your Radarr's vocabulary the filter blocks every auto-add — Boxarr logs a **WARNING** naming the unmatchable entries so the state is visible in `/config/logs/boxarr.log`.
+- **Whitelist mode is fail-closed**: a movie is auto-added only if its language matches an entry (an empty whitelist lets every movie through). If *none* of the whitelisted names exist in your Radarr's vocabulary the filter blocks every auto-add — Boxarr logs a **WARNING** naming the unmatchable entries so the state is visible in `/config/logs/boxarr.log`.
 
 ### Minimum Weekend Gross
-- **Field**: Checkbox to enable + number input (USD)
+- **Field**: Checkbox ("Enable Minimum Gross Filter") + number input ("Minimum Weekend Gross (USD)")
 - **Setting**: `boxarr.features.auto_add_options.min_gross_enabled` (env `BOXARR_FEATURES_AUTO_ADD_MIN_GROSS_ENABLED`) and `min_gross` (env `BOXARR_FEATURES_AUTO_ADD_MIN_GROSS`)
 - **Default**: Disabled, threshold `0`
 - **Range**: 0 – 1,000,000,000,000 whole US dollars
@@ -254,7 +262,7 @@ boxarr:
 ```
 
 ### Auto-Tag
-- **Field**: Checkbox to enable + text input for tag label
+- **Field**: Checkbox ("Auto tag movies added to Radarr") + text input ("Tag Label"), just below **Auto-Add Missing Movies**
 - **Default**: Enabled, label = `boxarr`
 - **Purpose**: Automatically tag movies added by Boxarr in Radarr
 - **Label rules**: Single word, no spaces, max 20 characters
@@ -262,35 +270,34 @@ boxarr:
 
 ## Quality Upgrade Buttons
 
-Quick upgrade options for existing movies.
+A checkbox at the end of **Automation Settings** ("Quality Upgrade Buttons"), setting `boxarr.features.quality_upgrade`, checked by default.
 
 ### Purpose
-- Shows buttons for upgrades to common quality profiles
-- Only appears for movies already in library
-- One-click quality profile changes
+- Shows an **Upgrade to Ultra-HD** button on weekly-page and Overview cards
+- Only appears for movies already in Radarr, and not for those already on the Ultra-HD (upgrade) profile
+- The button always reads "Upgrade to Ultra-HD", whatever your **Upgrade Quality Profile** is called
 
 ### How It Works
-- When a movie exists at lower quality
-- Clicking a profile button changes the movie's profile in Radarr
-- Triggers new search for better quality
+- Clicking the button asks for confirmation
+- It changes the movie's quality profile in Radarr to the **Upgrade Quality Profile**
+- Triggers a new search for the movie in Radarr
 
 ## Scheduler Debug
 
-Monitor and control the update scheduler.
+Monitor and control the update scheduler. The section is shown once Radarr is configured, and is collapsed until you click its heading. Its status is read when the page loads, when you open the section, after **Trigger Now** or **Reload**, and on **Refresh Status**.
 
 ### Service Status
 - **Display**: "Running" when the weekly job is scheduled, "Running (No Jobs)" when automatic updates were turned off while Boxarr ran, "Not Running" when they were off at startup
-- **Green indicator**: Service is active
+- **Indicator**: A 🟢, 🟡 or 🔴 badge beside the **Scheduler Debug** heading, for the three states above
 - **Purpose**: Verify scheduler is operational
 
 ### Next Run
 - **Display**: Date and time of next scheduled update, in the scheduler timezone (since v2.2.0), with the time left
-- **Format**: `01/09/2025, 22:00:00` (based on locale)
-- **Updates**: After each run or configuration change
+- **Format**: Follows the browser's locale and names the zone, e.g. `1/9/2025, 10:00:00 PM EST (in 2d 5h 30m)`
 - **Shows**: "No scheduled runs" while automatic updates are off
 
 ### Last Run
-- **Display**: Date and time of last update, with its result:
+- **Display**: Date and time of the latest scheduled run, **Trigger Now**, or **Update Last Week** on the Weeks page, with its result (**Update Week** and **Regenerate** are not recorded here):
   - "(7/10 matched)" for a complete run
   - "(7/10 matched, France failed)" when the week was written without a region that failed
   - "(no chart)" when Box Office Mojo had no chart in any of several regions; this is not a failure
@@ -299,9 +306,8 @@ Monitor and control the update scheduler.
 - **Shows**: "No previous runs" if not yet run
 
 ### Active Jobs
-- **Display**: Number of currently running jobs
-- **Normal**: Should be 0 or 1
-- **Purpose**: Monitor for stuck jobs
+- **Display**: Number of jobs the scheduler holds
+- **Normal**: 1 while the weekly update is scheduled, 0 while automatic updates are off
 
 ### Timezone
 - **Display**: The zone the job fires in: the [scheduler timezone](#scheduler-timezone), or the host's when that names no known zone
@@ -309,7 +315,7 @@ Monitor and control the update scheduler.
 - **Important**: Update Day and Update Time are in this zone
 
 ### Manual Controls
-- **Trigger Now**: Run an update now, whether or not automatic updates are on
+- **Trigger Now**: Run an update now, after a confirmation, whether or not automatic updates are on
 - **Reload**: Apply the current schedule to the scheduler, as a save does (since v2.2.0). With automatic updates on, it starts a scheduler that is not running, for example because updates were off when Boxarr started. With them off, it removes the scheduled job. It does not re-read `local.yaml`: restart Boxarr after editing the file
 - **Refresh Status**: Read the scheduler status again
 
@@ -319,37 +325,22 @@ Customize the interface appearance.
 
 ### Theme
 - **Field**: Dropdown selector
+- **Setting**: `boxarr.ui.theme`
 - **Options**:
-  - Dark - Dark background theme
   - Light - Light background theme
-  - Auto - Follow system preference
+  - Dark - Dark background theme
+  - Follow System - Follow the system preference (saved as `auto`)
 - **Default**: Light
-- **Changes**: Apply immediately
+- **Dropdown**: Shows the theme picked in this browser, or **Follow System** when none was picked here, whatever the saved setting is. A save stores what the dropdown shows, so a save from a browser that never picked a theme stores `auto`. Pick **Light** or **Dark** before saving to keep that as the default
+- **Changes**: Apply immediately in this browser, which remembers the choice; **Save Configuration** also stores it as the default theme
 
 > **Legacy migration:** If your config contained the old `purple` or `blue` theme values, they are automatically mapped to `light` on startup.
-
-### Cards Per Row
-- **Purpose**: Control the number of movie cards displayed per row at each screen size
-- **Breakpoints**:
-
-| Breakpoint | Default | Range |
-|-----------|---------|-------|
-| Mobile | 1 | 1–3 |
-| Tablet | 3 | 2–4 |
-| Desktop | 5 | 3–6 |
-| 4K | 5 | 4–8 |
-
-### Show Descriptions
-- **Field**: Checkbox
-- **Default**: Enabled
-- **Purpose**: Toggle movie overview/description text on dashboard cards
-- **When disabled**: Cards show only poster, title, and status — more compact layout
 
 ### Hide Ignored Movies
 - **Field**: Checkbox ("Hide ignored movies")
 - **Setting**: `boxarr.ui.hide_ignored` (env `BOXARR_UI_HIDE_IGNORED`)
 - **Default**: Disabled
-- **Purpose**: Remove ignored movies from the weekly pages and the Overview lists entirely, instead of just dimming them and showing an **IGNORED** badge
+- **Purpose**: Remove ignored movies from the weekly pages and the Overview lists entirely, instead of just dimming them and showing an **Ignored** badge
 - **Escape hatch**: The Overview page's **Ignored** tab always lists them, so a movie can always be un-ignored
 - **Weekly pages**: Show a **👁️ Show N ignored** button to reveal the hidden cards for that week
 - **Rank badges**: Ranks reflect the chart position, so the visible cards show a gap where a hidden movie was
@@ -357,31 +348,21 @@ Customize the interface appearance.
 
 ## Advanced Settings
 
-Additional configuration options.
-
-### Purpose
-- Access to less common settings
-- Technical configuration options
-- Debugging features
-
-### When to Use
-- Only modify if you understand the implications
-- Most users won't need these settings
-- Can affect system performance
+A collapsible section just above the Save button, closed by default: click its heading (▸) to open it. It holds two things, described below: **Genre-Based Root Folders** and the read-only **URL Base (for Reverse Proxy)**.
 
 ## Genre-Based Root Folders (Optional)
 
-Organize movies into different folders based on genre.
+Organize movies into different folders based on genre. This is inside **Advanced Settings**.
 
 ### Enable Genre-Based Organization
 - **Field**: Checkbox
 - **Purpose**: Automatically sort movies by genre
-- **When Enabled**: Movies placed in genre-specific folders
+- **When Enabled**: Movies Boxarr adds, automatically or with **Add to Radarr**, go to the folder of the first rule that matches one of their genres. Movies already in Radarr are not moved
 
 ### Quick Overview
-- **Genres**: List of genres to match
-- **Path**: Folder path for matched movies  
-- **Priority**: Order of evaluation (0 = highest)
+- **Genres**: Picked from a multi-select list of 19 genres (hold Ctrl or Cmd to pick several)
+- **Target Folder**: Picked from a dropdown of Radarr's root folders; the ↻ button reloads the list
+- **Priority**: The rule's position, 0 at the top; rules are checked from the top down
 - **Example**: Horror, Thriller → `/movies/scary`
 
 For detailed configuration instructions, examples, and best practices, see the **[Genre-Based Root Folders](Genre-Based-Root-Folders)** documentation page.
@@ -392,60 +373,56 @@ Shows currently configured genre folder rules.
 
 ### Table Columns
 - **Genres**: Genre names for the rule
-- **Target Folder**: Destination path
-- **Priority**: Execution order
-- **Actions**: Edit/Delete buttons
+- **Target Folder**: Destination path, with a ⚠ when Radarr does not list that folder
+- **Priority**: The rule's position, from 0 at the top
+- **Actions**: ↑ / ↓ (move the rule) and ✕ (remove it)
 
 ### Managing Rules
-- **Add Rule**: Click "+" button
-- **Edit Rule**: Click pencil icon
-- **Delete Rule**: Click trash icon
-- **Reorder**: Drag to change priority
+- **Add Rule**: Under **Add New Rule**, select genres and a target folder, then click **+ Add Rule**
+- **Edit Rule**: There is no edit button: remove the rule and add it again
+- **Delete Rule**: Click ✕
+- **Reorder**: Click ↑ or ↓
+- **Saving**: Rule changes are kept only when you click **Save Configuration**
+- **Removing every rule**: A save with no rules keeps the stored ones, so they come back. To stop using genre folders, uncheck **Enable Genre-Based Organization** and save. The rules are kept but not used
 
 ## How it works
 
-Information section explaining Boxarr's operation.
-
-### Process Overview
-1. Boxarr fetches box office data from its data source
-2. Compares with your Radarr library
-3. Identifies missing movies
-4. Applies configured filters
-5. Adds filtered movies to Radarr
+The **ℹ️ How it works** box under the rules explains how a folder is chosen.
 
 ### First Matching Rule
 - Rules evaluated top to bottom
 - First matching genre determines folder
 - No match uses default root folder
+- A matched folder that Radarr does not list also falls back to the default root folder
 
 ## Current URL Base
 
-Shows current Boxarr URL configuration.
+The **URL Base (for Reverse Proxy)** field, inside **Advanced Settings**, shows the URL base Boxarr runs under. It is read-only.
 
 ### Display
-- Shows base URL for Boxarr instance
-- Example: `http://192.168.1.100:8888`
-- Used for API endpoints and webhooks
+- The current base, `/` (root) or e.g. `/boxarr/`
+- The address the app is reached at, e.g. `http://your-server/boxarr/`
 
-### When Accessible At
-- Shows alternative access URLs
-- Useful for reverse proxy setups
-- Example: `https://boxarr.mydomain.com`
+### Setting It
+- Set the `BOXARR_URL_BASE` environment variable (e.g. `BOXARR_URL_BASE=boxarr`), or `boxarr.url_base` in `local.yaml`, and restart Boxarr; the page cannot change it
+- Leading and trailing slashes are removed
+- See [Reverse Proxy Setup](Reverse-Proxy-Setup)
 
 ## How to Configure
 
 Instructions for accessing configuration.
 
 ### Access Methods
-1. **Initial Setup**: `/setup` on first run
-2. **Settings Page**: `/settings` after setup
+1. **Initial Setup**: `/setup`; while no Radarr API key is configured, `/` redirects there
+2. **Settings Page**: The **Settings** link in the navigation bar opens `/setup`; `/settings` redirects to it
 3. **Direct Edit**: Modify config files (advanced)
 
 ### Settings Files
-Boxarr reads **one** settings file from its data directory (`/config` in Docker):
+Boxarr reads **one** settings file, the first of these it finds. The first two are in its data directory (`/config` in Docker):
 
 1. `local.yaml` if it exists — the file the setup page saves to;
-2. otherwise `config.yaml`.
+2. otherwise `config.yaml`;
+3. otherwise the bundled `config/default.yaml` (`/app/config/default.yaml` in the Docker image). Among its defaults, it turns **Auto-Add Missing Movies** on, which is off in Boxarr's built-in defaults. It is never written, and is no longer read once `local.yaml` exists.
 
 - **First save**: When there is no `local.yaml` yet, the setup page's first save starts from `config.yaml`, so every setting written there is kept in the new `local.yaml`, and the values from the page are written over them (since v2.2.0; before, settings kept only in `config.yaml`, such as `url_base`, the scheduler timezone, `log_level`, `radarr.search_for_movie` and the genre root folders, went back to their defaults). `config.yaml` itself is never written or deleted.
 - **After that**: `config.yaml` is no longer read. Boxarr logs a warning while both files exist ("/config/config.yaml is not read: /config/local.yaml, which the setup page saves to, takes its place. Make changes in /config/local.yaml."). Edit `local.yaml` from then on.
@@ -462,10 +439,12 @@ Boxarr reads **one** settings file from its data directory (`/config` in Docker)
 ## Save Configuration
 
 ### Save Configuration Button
-- **Location**: Bottom right of page
+- **Location**: Bottom of the page (bottom right, beside **← Back to Dashboard**, once Radarr is configured)
 - **Color**: Purple/blue gradient
+- **Enabled**: On a new setup, only after a successful **Test Connection**
+- **Connection check**: Saving tests the Radarr connection first and saves nothing if it fails ("Cannot save: Radarr connection failed")
 - **Action**: Saves the settings to `/config/local.yaml` and applies them without a restart (since v2.2.0). The next run, scheduled or Trigger Now, uses the saved Radarr URL, API key, root folder and quality profile; a run already under way finishes on the settings it started with. The schedule (on/off, day and time) is applied to the running scheduler at once.
-- **Confirmation**: Shows success message
+- **Confirmation**: Shows "✓ Configuration saved successfully! Redirecting..." and then opens the Weeks page (`/dashboard`)
 - **Warning**: If the running scheduler cannot take the new schedule, the settings are still saved and an alert says so. Restart Boxarr to apply them.
 - **Note**: Settings the page does not show and that Boxarr reads at startup, such as the URL base, the port and the log level, still need a restart
 - **Keeps other settings**: Saving merges into `/config/local.yaml` (since v2.1.2). Settings the page does not show, such as `radarr.search_for_movie`, `radarr.monitor_option`, `boxarr.url_base` or a top-level `log_level`, are kept; before, a save removed them. The first save starts from `config.yaml` when there is no `local.yaml` yet (see [Settings Files](#settings-files)).
@@ -473,21 +452,21 @@ Boxarr reads **one** settings file from its data directory (`/config` in Docker)
 ## Navigation
 
 ### Back to Dashboard
-- Returns to main box office view
-- Unsaved changes warning appears
-- Quick way to cancel configuration
+- Shown once Radarr is configured, beside **Save Configuration**
+- Opens `/`, which shows the Overview page
+- Leaves without saving; there is no unsaved-changes warning
 
 ## Tips for Configuration
 
 ### Initial Setup
-1. Start with auto-add disabled
+1. Start with auto-add disabled (it is checked on a new install, so uncheck it)
 2. Test with manual additions first
 3. Configure filters before enabling automation
 4. Set reasonable movie limits
 
 ### Performance
 1. Lower movie limits reduce API calls
-2. Genre filters reduce processing
+2. The minimum weekend gross filter skips a movie before any Radarr lookup; the genre, rating and language filters run after the lookup
 3. Schedule during off-peak hours
 
 ### Maintenance

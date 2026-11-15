@@ -6,16 +6,13 @@ Learn how Boxarr tracks weekly box office data and presents it in an intuitive i
 
 Boxarr automatically fetches the top movies from Box Office Mojo every week (configurable from 1 to 30 movies per region, default 10, for up to 5 regions), providing you with current trending movies to add to your collection.
 
-![Box Office Flow Diagram](screenshots/box-office-flow.png)
-
 ### Data Source
 
-**Box Office Mojo** provides:
+From each **Box Office Mojo** weekend chart, Boxarr reads:
 - Weekly rankings (configurable fetch limit, 1–30 per region)
-- Box office revenue (US & Canada by default, or up to 5 selectable regions)
-- Theater count
-- Week-over-week changes
-- Movie titles and basic info
+- Weekend gross (US & Canada by default, or up to 5 selectable regions)
+- Total gross, theater count and weeks in release
+- Movie titles and the link to each release page
 - **IMDb IDs** (extracted from release pages for high-confidence matching)
 
 ### Box Office Regions
@@ -26,7 +23,7 @@ By default Boxarr fetches the **US & Canada** (domestic) weekend chart. In **Set
 - Grosses are reported in **US dollars** — Box Office Mojo publishes every regional chart in USD, so figures stay comparable across regions and Boxarr applies no conversion.
 - The choice applies to **future** fetches. Weeks already fetched keep the regions they were fetched with — use a week's **Regenerate** button to re-fetch it for the regions configured now.
 - Each market numbers its weekends by the day its weekend starts. For example, France starts on Wednesday, Germany on Thursday, and the UK and domestic on Friday. Boxarr maps every ISO week to that market's own weekend number. It also checks the weekend dates printed on the fetched page, so a market whose start day it does not know yet corrects itself after one extra request (since v2.1.1).
-- An area code Box Office Mojo has no market for, such as `UK` (Box Office Mojo files the United Kingdom under `GB`), is an error for that region: "Box Office Mojo has no market 'UK' (did you mean GB?)". When no other region comes through, the run fails. Before v2.2.0, such a code stored the US & Canada chart as that region's week.
+- An area code Box Office Mojo has no market for, such as `UK` (Box Office Mojo files the United Kingdom under `GB`), is an error for that region: "Box Office Mojo has no market 'UK' (did you mean GB?): it returned the domestic chart instead". When no other region comes through, the run fails. Before v2.2.0, such a code stored the US & Canada chart as that region's week.
 
 #### Several Regions
 
@@ -58,9 +55,9 @@ If a region cannot be fetched, the others are still saved, and the run is report
 
 1. **Wednesday 23:00** (default schedule `0 23 * * 2`, in the scheduler's timezone): the scheduler starts the update for the most recent complete weekend
 2. **Fetch**: every configured region's chart is fetched and merged
-3. **Data Processing**: Movies are matched with Radarr
+3. **Data Processing**: Movies are matched with Radarr; with auto-add on, missing movies that pass the auto-add filters are added
 4. **Storage**: Results saved to JSON files
-5. **Display**: Dashboard updates with new week
+5. **Display**: The new week appears on the Weeks page
 
 See [Configuration Guide](Configuration-Guide#update-day-and-update-time) for the schedule and its timezone.
 
@@ -68,21 +65,21 @@ See [Configuration Guide](Configuration-Guide#update-day-and-update-time) for th
 
 ### Main Dashboard
 
-The dashboard displays all tracked weeks:
+The **Weeks** page (`/weeks`, also served at `/dashboard`) lists every stored week. The **Movies** page (`/overview`) is the landing page.
 
-![Dashboard Overview](screenshots/dashboard-main.png)
+![Weeks Page](screenshots/dashboard.png)
 
 **Features:**
-- **Week navigation** dropdown for quick access
-- **Current week** prominently displayed
-- **Historical weeks** in chronological order
-- **Week management** options (delete old weeks)
+- **Status bar**: Radarr configuration, scheduler, auto-add, next update and the number of weekly pages
+- **Update Last Week** fetches the most recent weekend now, like **Trigger Now**; **Update Historical Week** opens a dialog for one week or a range of weeks
+- **View Last Week** opens the newest week on the page
+- **Week cards**, newest first, each with its movie and matched counts, filtered by year and shown 10, 20, 50 or 100 per page
+- **Week management**: a **Delete** button on each week card
+- **Fix Missing Data** appears when stored movies that are not in Radarr lack a poster or TMDB ID
 
 ### Week Details Page
 
-Each week shows detailed box office information:
-
-![Weekly View](screenshots/weekly-view-detailed.png)
+Each week shows detailed box office information.
 
 #### Movie Cards Display
 
@@ -90,27 +87,26 @@ Each movie card shows:
 
 | Element | Description |
 |---------|-------------|
-| **Rank Badge** | Position in box office (#1-10) |
+| **Rank Badge** | Chart position (#1 up to the fetch limit); with several regions, also the region tag |
 | **Movie Poster** | TMDB artwork or placeholder |
-| **Title** | Movie name with year |
-| **Revenue** | Box office earnings |
-| **Theaters** | Number of screens |
+| **Title** | Movie name, with the year and up to two genres below it |
+| **Weekend Gross** | The weekend's gross, e.g. `Weekend: $10,471,712` |
 | **Status Badge** | Radarr status indicator |
-| **Action Buttons** | Add/Upgrade options |
+| **Quality** | The movie's Radarr quality profile, for movies in Radarr |
+| **Action Buttons** | Add to Radarr or Upgrade to Ultra-HD, Ignore/Unignore, IMDb and Wikipedia links |
 
 ### Status Indicators
 
 Movies display different statuses based on Radarr:
 
-![Status Indicators](screenshots/status-indicators.png)
-
 | Status | Color | Description | Actions Available |
 |--------|-------|-------------|-------------------|
-| **Downloaded** | Green | In your library | Upgrade Quality |
-| **Downloading** | Blue | Currently downloading | View Progress |
-| **Missing** | Orange | In Radarr, not downloaded | Search/Manual |
-| **Not in Radarr** | Red | Not added to Radarr | Add to Radarr |
-| **In Cinemas** | Purple | Theatrical release only | Wait/Pre-order |
+| **Downloaded** | Green | In Radarr, with a file | Upgrade to Ultra-HD¹ |
+| **Missing** | Red | In Radarr, no file yet | Upgrade to Ultra-HD¹ |
+| **In Cinemas** | Orange | In Radarr, no file, Radarr status "In Cinemas" | Upgrade to Ultra-HD¹ |
+| **Not in Radarr** | Grey | Not in your Radarr library | Add to Radarr |
+
+¹ Shown when **Quality Upgrade Buttons** is on, the **Upgrade Quality Profile** exists in Radarr, and the movie has another quality profile. A week just built by **Regenerate**, **Update Week** or **Update Range** can differ (see [Upgrading Quality](#upgrading-quality)). Every card with a TMDB ID also has **Ignore** (or **Unignore**).
 
 ### Several Regions on the Weekly Page
 
@@ -136,10 +132,10 @@ Boxarr uses intelligent matching to link box office titles with Radarr:
 ```python
 # Matching priority:
 1. IMDb ID match (highest confidence — extracted from Box Office Mojo release pages)
-2. Exact title + year match
-3. Normalized title match
-4. Fuzzy matching (>85% similarity)
-5. Manual TMDB search
+2. Exact title match (each library title as written, normalized, without its leading article, and without its subtitle or trailing sequel number)
+3. Special cases: colon removed, a year in the title such as "(2022)", Roman numeral sequels
+4. Normalized title match (punctuation, leading article, subtitle, numbers vs. words)
+5. Fuzzy matching (≥95% similarity)
 ```
 
 ### IMDb ID Extraction
@@ -170,23 +166,20 @@ The status refresh after every scheduled update, and **Refresh Radarr Status** o
 
 The matcher handles common variations:
 
-| Box Office Title | Normalized | Radarr Match |
-|-----------------|------------|--------------|
-| "Spider-Man: No Way Home" | "spiderman no way home" | ✅ Found |
-| "F9: The Fast Saga" | "f9 fast saga" | ✅ Found |
-| "The Batman (2022)" | "batman 2022" | ✅ Found |
-| "Frozen II" | "frozen 2" | ✅ Found |
+| Box Office Title | Radarr Title | Matched By |
+|-----------------|--------------|------------|
+| "Spider-Man No Way Home" | "Spider-Man: No Way Home" | ✅ Punctuation removed ("spiderman no way home") |
+| "F9: The Fast Saga" | "F9" | ✅ Title without its subtitle ("F9") |
+| "The Batman (2022)" | "The Batman" (2022) | ✅ Year in the title matches the film's year |
+| "Frozen II" | "Frozen 2" | ✅ Roman numeral read as a number |
 
 ### Handling Mismatches
 
-When automatic matching fails:
+When a film is not matched to your library, its card shows **Not in Radarr**, with the poster, year and TMDB ID of the film Boxarr picked from Radarr's TMDB lookup (see [Picking the Exact Film](#picking-the-exact-film)). Boxarr shows no list of search results to choose from. Instead:
 
-![Mismatch Handling](screenshots/mismatch-handling.png)
-
-1. **TMDB Search**: Automatically searches for movie
-2. **Manual Add**: Click "Add to Radarr" button
-3. **Search Options**: Multiple TMDB results shown
-4. **Select Correct**: Choose the right movie
+- **Add to Radarr** asks for confirmation and adds that film. If the film is already in your library, it is not added again: the stored weeks that list it are linked to it.
+- **Refresh Radarr Status** on the Movies page, and the status refresh after every scheduled update, link stored cards whose Box Office Mojo IMDb ID or TMDB ID is in your library.
+- **Regenerate** re-matches a week against your current library.
 
 ## 🚫 Ignore List
 
@@ -194,10 +187,10 @@ You can ignore individual movies to prevent them from being auto-added to Radarr
 
 ### How It Works
 
-1. Click the **Ignore** button on any movie card
-2. The movie receives an **IGNORED** badge on the dashboard
+1. Click the **Ignore** button on any movie card that has a TMDB ID
+2. The card is dimmed and gets an **Ignored** badge on the weekly pages and the Movies page, and its Add to Radarr or upgrade button is hidden
 3. Auto-add will **skip** ignored movies during scheduled and manual updates
-4. Ignored movies are stored locally by TMDB ID
+4. Ignored movies are stored locally by TMDB ID, in `ignored_movies.json` in the data directory
 
 ### Hiding Ignored Movies
 
@@ -217,24 +210,25 @@ See the [API Reference](API-Reference#ignore-list) for full endpoint details.
 
 ## 🔄 Regenerate Button
 
-Each historical week has a **Regenerate** button that re-fetches box office data and re-matches movies for that specific week.
+Each weekly page has a **Regenerate** button that re-fetches box office data and re-matches movies for that specific week.
 
 ### When to Use
 
 - To re-fetch a week stored before v2.1.1 for a market whose weekend numbering was fixed. For example, French weeks of 2026 hold the following weekend's chart.
 - To get exact-film picks for a week stored before v2.2.0 (see [Picking the Exact Film](#picking-the-exact-film))
 - After changing the box office regions: Regenerate fetches the regions configured now
-- After changing matching or filter settings
+- After changing the auto-add filters, with auto-add on: Regenerate adds the week's missing movies that now pass them
 - If a week's data appears incomplete or stale
 
 ### How It Works
 
-1. Click **Regenerate** on a week's header
+1. Click **Regenerate** in the week's header and confirm
 2. Boxarr re-fetches data from Box Office Mojo for that week, for every configured region
 3. Movies are re-matched against your current Radarr library
-4. The JSON data file is updated with fresh results
+4. With auto-add on, missing movies that pass the auto-add filters are added to Radarr
+5. The JSON data file is updated with fresh results
 
-This calls `POST /api/scheduler/update-week` with the year and week number. The **Update Week** button in the dashboard's historical update dialog calls the same endpoint for the week or range you pick.
+This calls `POST /api/scheduler/update-week` with the year and week number. The **Update Week** button (**Update Range** in range mode) in the Weeks page's **Update Historical Week** dialog calls the same endpoint for the week or each week of the range you pick.
 
 ## 📅 Historical Data
 
@@ -242,29 +236,29 @@ This calls `POST /api/scheduler/update-week` with the year and week number. The 
 
 Access historical data through:
 
-1. **Dropdown Navigation**: Quick jump to any week
-2. **Browse All**: Scroll through all weeks
-3. **Search**: Find specific time periods
-
-![Historical Navigation](screenshots/historical-nav.png)
+1. **Weeks page**: every stored week, newest first, with year filter buttons and pages
+2. **← Previous / Next →** on a weekly page, shown when the neighbouring week is stored
+3. **Movies page**: **Recent Weeks** links to the five newest weeks, and each card's 📅 **N weeks** badge links to the weeks the movie charted in
 
 ### Data Retention
 
-- **Default**: Keep 52 weeks (1 year)
-- **Configurable**: Adjust in settings
-- **Manual Cleanup**: Delete specific weeks
-- **Auto-Cleanup**: Optional scheduled removal
+- **Weekly pages**: kept until you delete them, with **Delete** on the Weeks page or `DELETE /api/weeks/{year}/W{week}/delete`
+- **Run history**: run records in `history/` in the data directory that are older than `boxarr.data.history_retention_days` (default 90, range 7–365) are deleted when the next run is saved; each week's latest record is kept
+- The retention period is not on the Settings page; set it in the settings file
 
 ### Week Information Display
 
-Each week shows:
+Each weekly page's header shows:
 
 ```
-Week 45 - 2024
-November 4-10, 2024
-Total Revenue: $125.3M
-Last Updated: 2 hours ago
+🎬 Box Office Week 45, 2024
+November 08 - November 10, 2024
+Current Settings: 📅 Scheduler ENABLED • 🔘 Auto-add DISABLED - Movies must be manually added
+10 TOTAL MOVIES   8 IN RADARR   5 DOWNLOADED   2 NOT IN RADARR
+← Previous   📊 Weeks   Next →   🔄 Regenerate
 ```
+
+The footer shows when the week was last generated, e.g. `Last updated: November 13, 2024 at 11:00 PM`.
 
 ## 🎯 Quick Actions
 
@@ -272,62 +266,42 @@ Last Updated: 2 hours ago
 
 For movies not in Radarr:
 
-![Add Movie Dialog](screenshots/add-movie-dialog.png)
-
 1. Click **"Add to Radarr"**
-2. Confirm movie details
-3. Select quality profile (or use default)
-4. Choose root folder (or auto-select by genre)
-5. Click **"Add Movie"**
+2. Confirm the prompt `Add "<title>" to Radarr?`
+
+Boxarr adds the movie, monitored, with the **Default Quality Profile**, in the folder your genre rules pick (see [Genre-Based Root Folders](Genre-Based-Root-Folders)) or else the default **Root Folder**. By default Radarr then searches for it. The page reloads to show the new status.
 
 After the add, Boxarr links the movie in every stored week that lists it, so you don't need to regenerate. The week's chart is not fetched again: its movies, order and region stay as they were stored.
 
 ### Upgrading Quality
 
-For movies already in library:
+For movies in Radarr whose quality profile is not the **Upgrade Quality Profile**, when **Quality Upgrade Buttons** is on (Settings) and the Upgrade Quality Profile exists in Radarr:
 
-![Upgrade Dialog](screenshots/upgrade-dialog.png)
+1. Click **"Upgrade to Ultra-HD"** (the label stays the same whatever your upgrade profile is called)
+2. Confirm the prompt
+3. Boxarr switches the movie to the Upgrade Quality Profile in Radarr
+4. Boxarr asks Radarr to search for the movie
 
-1. Click **"Upgrade Quality"**
-2. Confirm upgrade profile
-3. Movie re-searched with new profile
-4. Download begins automatically
+A week just built or rebuilt by **Regenerate**, **Update Week** or **Update Range** picks the cards differently: it compares each movie's profile with the first Radarr profile whose name contains "ultra", "uhd" (in any case) or "2160", and with the Upgrade Quality Profile only when no profile name does. This holds until the week's next status refresh, for example after a scheduled update or **Trigger Now**, with **Refresh Radarr Status** on the Movies page, or when you add a movie the week lists.
 
-### Manual Search
-
-Trigger manual search for missing movies:
-
-1. Click **"Search"** button
-2. Radarr searches indexers
-3. Status updates in real-time
-4. Download begins if found
-
-## 📊 Revenue Analytics
+## 📊 Box Office Figures
 
 ### Box Office Metrics
 
-View detailed financial data:
-
-![Revenue Analytics](screenshots/revenue-analytics.png)
+Boxarr reads these columns from each chart:
 
 | Metric | Description |
 |--------|-------------|
-| **Weekend Gross** | 3-day weekend total |
+| **Weekend Gross** | Gross for the weekend, as that market counts its weekend |
 | **Total Gross** | Cumulative earnings |
 | **Theaters** | Theater count for that weekend |
-| **Week Change** | Percentage change |
+| **Weeks** | Weeks in release |
+
+Weekly cards show the weekend gross, and the Movies page shows each movie's weekend gross from the week of its best chart rank (`Best: $…`; the earliest such week on a tie, and with several regions, the highest gross among that week's regions). Total gross, theaters and weeks are stored with the week but not shown on the cards; `GET /api/boxoffice/current` returns total gross and weeks in release (see [API Reference](API-Reference)).
 
 > All figures are in **US dollars**, including every non-domestic box office region — Box Office Mojo reports all of its regional charts in USD.
 >
 > Boxarr resolves these columns by their header name on the Box Office Mojo chart, so a column added or removed upstream cannot silently shift the values. If the header cannot be read at all, **Total Gross** and **Theaters** are left empty rather than guessed.
-
-### Trending Indicators
-
-Visual cues for performance:
-- 📈 **Up Arrow**: Increasing revenue
-- 📉 **Down Arrow**: Decreasing revenue
-- 🆕 **New**: First week in theaters
-- 🔥 **Hot**: Exceeding expectations
 
 ## 🔍 Filtering and Sorting
 
@@ -335,21 +309,16 @@ Visual cues for performance:
 
 Control what's displayed:
 
-![Filter Options](screenshots/filter-options.png)
-
-- **Hide Downloaded**: Show only missing
-- **Show Only Available**: Hide pre-releases
-- **Genre Filter**: Show specific genres
-- **Rating Filter**: Filter by MPAA rating
+- **Movies page**: Status (All, Downloaded, Missing, Not in Radarr, Ignored), release Year, a title Search, and 20, 50, 100 or 200 per page
+- **Weeks page**: Year buttons, and 10, 20, 50 or 100 per page
+- **Weekly page**: with several regions, a tab per region (see [Several Regions on the Weekly Page](#several-regions-on-the-weekly-page))
 
 ### Sort Options
 
-Organize movie display:
-- **Box Office Rank** (default)
-- **Revenue** (highest first)
-- **Alphabetical**
-- **Release Date**
-- **Radarr Status**
+There are no sort controls; each page has a fixed order:
+- **Weekly page**: chart rank
+- **Movies page**: the `Best` gross (the weekend gross from the week of the film's best rank), highest first
+- **Weeks page**: newest week first
 
 ## 🔄 Real-Time Updates
 
@@ -365,79 +334,50 @@ The interface updates automatically:
 // Connection indicator (/api/health): every 30 seconds
 ```
 
-### Progress Indicators
-
-For downloading movies:
-
-![Download Progress](screenshots/download-progress.png)
-
-- **Progress Bar**: Visual download status
-- **Percentage**: Exact completion
-- **ETA**: Estimated time remaining
-- **Speed**: Current download rate
+Boxarr shows no download progress: a card turns **Downloaded** once Radarr has the file.
 
 ## 📱 Mobile Interface
 
 ### Responsive Design
 
-Optimized for all devices:
-
-![Mobile View](screenshots/mobile-view.png)
-
-**Mobile Features:**
-- **Swipe Navigation**: Between weeks
-- **Touch Optimized**: Large tap targets
-- **Compact Cards**: Space-efficient display
-- **Quick Actions**: Accessible buttons
+The weekly and Movies pages lay their cards out in a responsive grid: as many 200 px-wide cards as fit on narrow screens, 3 per row from 768 px wide, and 5 per row from 1200 px. Two-column Settings rows stack into one column below 768 px.
 
 ## 🎨 Customization Options
 
 ### Display Preferences
 
-Configure in Settings → UI:
+Configure in **Settings → UI Settings**:
 
-- **Cards per row**: Configurable per breakpoint (mobile 1, tablet 3, desktop 5, 4K 5)
-- **Show descriptions**: Toggle movie overview text on cards
-- **Theme**: Dark, Light, or Auto (follows system preference)
+- **Theme**: Light (default), Dark, or Follow System
+- **Hide ignored movies**: see [Hiding Ignored Movies](#hiding-ignored-movies)
+
+The number of cards per row depends only on the screen width (see [Responsive Design](#responsive-design)); the `cards_per_row` and `show_descriptions` keys of the settings file have no effect.
 
 ### Theme Options
 
-- **Dark Mode**: Easy on the eyes
-- **Light Mode**: Clean and bright
-- **Auto**: Follows system preference
+- **☀️ Light**
+- **🌙 Dark**
+- **💻 Follow System**: follows your system's light or dark preference
 
-## 📈 Statistics Dashboard
+The Settings choice is the default. The ☀️, 🌙 and 💻 buttons in the top bar override it in the current browser.
 
-### Weekly Statistics
+## 📈 Statistics
 
-View aggregate data:
+Boxarr shows these counts:
 
-![Weekly Stats](screenshots/weekly-stats.png)
-
-- **Total Movies Tracked**: All-time count
-- **Movies in Library**: Downloaded count
-- **Success Rate**: Match percentage
-- **Storage Used**: Library size
-- **Average Quality**: Most common profile
+- **Movies page**: Total Movies, In Radarr, Downloaded, Missing, Not in Radarr and Ignored, across all stored weeks
+- **Weekly page**: Total Movies, In Radarr, Downloaded and Not in Radarr for that week
+- **Weeks page**: each week's MOVIES and MATCHED counts, and the number of weekly pages
 
 ## 🔧 Advanced Features
 
-### Bulk Operations
+### Adding Many Movies
 
-Perform actions on multiple movies:
+Boxarr has no multi-select. To add movies in bulk, turn on **Auto-Add Missing Movies**: each scheduled run, **Trigger Now**, **Update Last Week**, **Regenerate**, **Update Week** and **Update Range** add the missing movies that pass your auto-add filters, up to **Maximum Movies to Add** per update.
 
-1. **Select Movies**: Check multiple items
-2. **Choose Action**: Add all, search all
-3. **Confirm**: Review before executing
-4. **Process**: Watch real-time progress
+### Weekly Data Files
 
-### Export Options
-
-Export box office data:
-
-- **CSV Export**: Spreadsheet format
-- **JSON Export**: Raw data
-- **Report Generation**: PDF summary
+Boxarr has no export function. Each week is stored as JSON, for example `weekly_pages/2025W35.json` in the data directory (`/config` in Docker), and the [API Reference](API-Reference) lists the endpoints that return box office data.
 
 ## ✅ Best Practices
 
@@ -452,7 +392,7 @@ Export box office data:
 ### Maintenance Tips
 
 1. **Clean Old Weeks**: Remove after 3-6 months
-2. **Update Posters**: Refresh TMDB data periodically
+2. **Update Posters**: Use **Fix Missing Data** on the Weeks page when it appears
 3. **Check Matches**: Verify automatic matching
 4. **Monitor Logs**: Watch for fetch errors
 
@@ -462,10 +402,10 @@ Export box office data:
 
 | Issue | Solution |
 |-------|----------|
-| **No data for current week** | Wait for the scheduled update (default Wednesday 23:00) or trigger manually |
-| **Movies not matching** | Check title variations, add manually |
-| **Posters not loading** | Verify TMDB API access |
-| **Status not updating** | Check Radarr connection |
+| **No data for current week** | Wait for the scheduled update (default Wednesday 23:00) or press **Update Last Week** on the Weeks page |
+| **Movies not matching** | Check title variations; **Add to Radarr** links a movie already in your library instead of adding it again |
+| **Posters not loading** | Posters are image links from Radarr's movie data. For movies not in Radarr, use **Fix Missing Data** on the Weeks page |
+| **Status not updating** | Check Radarr connection, then press **Refresh Radarr Status** on the Movies page |
 
 ### Getting Help
 

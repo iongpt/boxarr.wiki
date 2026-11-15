@@ -20,7 +20,7 @@ Yes, Boxarr is completely free and open source under the GPL v3 license.
 
 ### What data source does Boxarr use?
 
-Boxarr fetches box office data from Box Office Mojo, which provides weekly top 10 rankings and revenue information. Boxarr can follow up to 5 of its regional charts at once.
+Boxarr fetches Box Office Mojo's weekend charts: rank, title, and weekend and total gross. It reads the top 10 of each chart by default (**Box Office Fetch Limit**, up to 30). Boxarr can follow up to 5 of its regional charts at once.
 
 ## 🚀 Installation Questions
 
@@ -65,11 +65,9 @@ services:
 
 ### How much storage does Boxarr need?
 
-- **Application**: ~50MB
-- **Configuration**: ~10MB
-- **Weekly data**: ~1MB per week
-- **Logs**: ~50MB (rotating)
-- **Total recommended**: 200MB minimum
+- **Logs**: up to about 100MB. `boxarr.log` rotates at 10MB and keeps 5 old files; `error.log` rotates at 10MB and keeps 3
+- **Weekly data**: one small JSON file per week in `/config/weekly_pages/`, plus the run history in `/config/history/`
+- **Configuration**: a single YAML file
 
 ## ⚙️ Configuration Questions
 
@@ -80,31 +78,29 @@ services:
 3. Find **Security** section
 4. Copy the **API Key** (32 characters)
 
-![API Key Location](screenshots/api-key-location.png)
-
 ### What quality profile should I use?
 
-Depends on your needs:
+Any profile your Radarr has: after **Test Connection**, the setup page lists them. Boxarr adds films with the **Default Quality Profile**; the optional **Upgrade Quality Profile** is the one a card's upgrade button switches a film to. It depends on your needs:
 
-| Priority | Profile | File Size | Use Case |
-|----------|---------|-----------|----------|
-| **Storage** | HD-720p | ~2-4 GB | Limited space |
-| **Balanced** | HD-1080p | ~5-10 GB | Most users |
-| **Quality** | Remux-1080p | ~20-40 GB | Enthusiasts |
-| **Ultimate** | Ultra-HD | ~50-100 GB | 4K displays |
+| Priority | Profile | Use Case |
+|----------|---------|----------|
+| **Storage** | HD-720p | Limited space |
+| **Balanced** | HD-1080p | Most users |
+| **Quality** | Remux-1080p | Enthusiasts |
+| **Ultimate** | Ultra-HD | 4K displays |
 
 ### Can I change settings after initial setup?
 
-Yes, all settings can be modified through the web interface at any time. Go to **Settings** to adjust configuration.
+Yes, most of them. Open **Settings** in the top menu, make your changes and press **Save Configuration**. A few settings are not on that page and are set only in `/config/local.yaml` or environment variables, for example the log level, the port, the URL base and the scheduler timezone.
 
 ### How do I reset to default settings?
 
 1. Stop Boxarr
 2. Delete `/config/local.yaml`, the file the setup page saves to. If you also wrote a `/config/config.yaml`, delete or rename it too: Boxarr reads it when there is no `local.yaml`, and the next save starts from it
 3. Restart Boxarr
-4. Complete setup wizard again
+4. Fill in the setup page again (Boxarr opens it until a Radarr API key is saved)
 
-Environment variables still apply after a reset. See [Settings Files](Configuration-Guide#settings-files).
+The setup page then starts from the defaults bundled with Boxarr (`config/default.yaml`), which have **Auto-Add Missing Movies** ticked. Environment variables still apply after a reset. See [Settings Files](Configuration-Guide#settings-files).
 
 ### Can I track box office for a country other than the US?
 
@@ -120,44 +116,44 @@ Box Office Mojo files the United Kingdom under `GB`, not `UK`. For a code it has
 
 Common reasons:
 
-1. **Title differences** between Box Office Mojo and TMDB
-2. **Year variations** (e.g., "2024" in one but not other)
-3. **Special characters** or punctuation differences
-4. **Sequel numbering** (Roman numerals vs numbers)
+1. **Title differences** between Box Office Mojo and the titles in your Radarr library. The matcher already ignores case, punctuation and a leading article, and handles a year in brackets and Roman-numeral sequels, so it is a title that differs more, such as "F9: The Fast Saga" for a library's "Fast & Furious 9"
+2. **Different IMDb IDs**: when the chart film and a library film both have an IMDb ID and they differ, Boxarr does not match them by title
 
 > **Note:** Boxarr first tries to match by **IMDb ID** (extracted from Box Office Mojo release pages) for highest confidence, then falls back to title-based matching.
 
-**Solution**: Use manual add button for mismatched movies.
+**Solution**: Press the card's **Add to Radarr** button. If the film is already in Radarr, Boxarr links the card to it instead of adding it again.
 
 ### Can I exclude certain genres?
 
-Yes, use genre filters:
+Yes, for auto-add, with the genre filter:
 
-1. Go to **Settings → Auto-Add**
-2. Enable **Genre Filter**
+1. Go to **Settings → Automation Settings** and tick **Auto-Add Missing Movies** (its filters appear below it)
+2. Tick **Enable Genre Filter**
 3. Choose **Blacklist** mode
-4. Select genres to exclude
+4. Tick the genres to exclude and press **Save Configuration**
+
+The filter applies to auto-add only. **Add to Radarr** on a card still adds the film.
 
 ### How do I add movies to different folders?
 
 Enable Genre-Based Root Folders:
 
-1. **Settings → Advanced**
-2. Enable **Genre-Based Root Folders**
-3. Add rules mapping genres to folders
-4. Save configuration
+1. **Settings → Advanced Settings** (click the heading to expand it)
+2. Tick **Enable Genre-Based Organization**
+3. Under **Add New Rule**, select genres and a **Target Folder**, then press **+ Add Rule**
+4. Press **Save Configuration**
 
 ### Why isn't auto-add working?
 
 Check these settings:
 
-- ✅ Auto-add is enabled
+- ✅ **Auto-Add Missing Movies** is ticked
+- ✅ **Maximum Movies to Add** wasn't already used up by films higher on the chart
 - ✅ Movie is not on the **ignore list**
 - ✅ **Language filter** isn't excluding the movie (whitelist mode is fail-closed — a whitelist of names your Radarr never reports blocks everything, and logs a WARNING saying so)
 - ✅ **Minimum weekend gross** threshold isn't above the movie's weekend take (with several regions, its best weekend gross in any of them)
 - ✅ Box Office Mojo and TMDB agree on the film's IMDb ID (see [below](#why-cant-i-add-a-film-that-is-on-the-chart))
 - ✅ Filters aren't too restrictive
-- ✅ Quality profile exists
 - ✅ Root folder is available
 - ✅ Radarr connection is working
 
@@ -166,7 +162,8 @@ Check these settings:
 Yes:
 1. Navigate to the week you want
 2. Click **"Add to Radarr"** for any movie
-3. Or use **"Add All Missing"** button
+
+There is no add-all button. With **Auto-Add Missing Movies** ticked, fetching a past week with **Update Historical Week** on the **Weeks** page, or pressing a week's **Regenerate** button, auto-adds its missing films, with your filters and limit applied.
 
 ### Why can't I add a film that is on the chart?
 
@@ -176,14 +173,14 @@ If the message says the card's TMDB film has another IMDb ID than the charted fi
 
 ### How do I ignore a movie?
 
-Click the **Ignore** button on any movie card in the weekly view. The movie will be added to the ignore list and marked with an **IGNORED** badge. Ignored movies are automatically skipped by auto-add.
+Click the **Ignore** button on a movie card, on a weekly page or the Overview page (**Movies** in the top menu). The movie will be added to the ignore list and marked with an **Ignored** badge. Ignored movies are automatically skipped by auto-add.
 
 ### What is the ignore list?
 
-The ignore list is a per-movie exclusion list stored locally. Movies on this list:
-- Display an **IGNORED** badge on the dashboard — or disappear from the lists entirely if **Hide ignored movies** is enabled in Settings → UI (the Overview page's **Ignored** tab still shows them, and each weekly page gets a **Show N ignored** button)
+The ignore list is a per-movie exclusion list stored locally, in `/config/ignored_movies.json`. Movies on this list:
+- Display an **Ignored** badge on the weekly and Overview pages — or disappear from the lists entirely if **Hide ignored movies** is enabled in **Settings → UI Settings** (the Overview page's **Ignored** filter still shows them, and each weekly page gets a **Show N ignored** button)
 - Are **skipped by auto-add** during scheduled updates
-- Can be un-ignored at any time from the Overview page's **Ignored** tab, or via the API (`DELETE /api/movies/ignore/{tmdb_id}`)
+- Can be un-ignored at any time with the card's **Unignore** button (the Overview page's **Ignored** filter lists the ignored films in your stored weeks), or via the API (`DELETE /api/movies/ignore/{tmdb_id}`)
 
 You can view all ignored movies via `GET /api/movies/ignore`.
 
@@ -202,13 +199,15 @@ Yes, in **Settings → Update Day** and **Update Time**. Saving applies the new 
 ### How do I trigger a manual update?
 
 Three ways:
-1. **Settings → Run Now** button
-2. API call: `POST /api/scheduler/trigger`
-3. Restart the container (if scheduler enabled)
+1. **Update Last Week** button on the **Weeks** page
+2. **Settings → Scheduler Debug → Trigger Now** (click **Scheduler Debug** to expand it)
+3. API call: `POST /api/scheduler/trigger`
+
+Restarting the container does not run an update; it only schedules the next one. To fetch one particular week again, use its **Regenerate** button, or **Update Historical Week** on the Weeks page.
 
 ### What happens if an update fails?
 
-- Boxarr logs the error and saves the failed run to the run history (since v2.2.0). **Setup → Scheduler Debug → Last Run** shows "(failed)", with the error on hover
+- Boxarr logs the error and saves the failed run to the run history (since v2.2.0). **Settings → Scheduler Debug → Last Run** shows "(failed)", with the error on hover
 - The stored week is left as it was
 - With several regions, a region that fails does not stop the others: they are saved, and the weekly page shows a banner for the failed region (see [When a Region Fails](Box-Office-Tracking#when-a-region-fails))
 - To retry, press **Trigger Now** or the week's **Regenerate** button
@@ -218,10 +217,10 @@ Three ways:
 
 ### How do genre folders work?
 
-1. Boxarr gets movie genres from TMDB
-2. Evaluates your rules in priority order
+1. Boxarr gets the movie's genres from TMDB, through Radarr's movie lookup
+2. Evaluates your rules from top to bottom, in the order listed under **Active Rules**
 3. First matching rule determines folder
-4. Falls back to default if no match
+4. Falls back to the default root folder if no rule matches, or if the rule's folder is not one of Radarr's root folders
 
 ### Can I use multiple genres in one rule?
 
@@ -235,25 +234,31 @@ Any movie with ANY of these genres will match.
 
 ### What if a movie has multiple matching genres?
 
-The **first matching rule** (by priority) wins:
+The **first matching rule** (top to bottom) wins. The `priority` number stored with each rule does not change the order:
 
 ```yaml
-mappings:
-  - genres: ["Horror"]     # Priority 0
-    root_folder: "/scary"
-  - genres: ["Comedy"]      # Priority 1
-    root_folder: "/funny"
+radarr:
+  root_folder_config:
+    enabled: true
+    mappings:
+      - genres: ["Horror"]     # checked first
+        root_folder: "/scary"
+      - genres: ["Comedy"]     # checked second
+        root_folder: "/funny"
 ```
 
 A Horror-Comedy goes to `/scary` (first match).
 
 ### Can I test my folder rules?
 
-Yes, use the test interface:
-1. **Settings → Advanced → Genre Folders**
-2. Click **Test Rules**
-3. Enter genres
-4. See which folder matches
+There is no test button in the web interface. The API answers which folder your saved rules pick for a list of genres:
+
+```bash
+curl -X POST http://localhost:8888/api/movies/root-folders/suggest \
+  -H 'Content-Type: application/json' -d '["Horror", "Comedy"]'
+```
+
+`suggested` is the rule's folder, or `null` when genre folders are off, no rule matches, or the match is the default root folder.
 
 ## 🐳 Docker Questions
 
@@ -346,9 +351,10 @@ For remote access, use one of these secure methods:
    location /boxarr/ {
        auth_basic "Restricted";
        auth_basic_user_file /etc/nginx/.htpasswd;
-       proxy_pass http://localhost:8888/;
+       proxy_pass http://localhost:8888;
    }
    ```
+   Serving Boxarr under `/boxarr/` also needs `BOXARR_URL_BASE=boxarr`, and the proxy must keep the `/boxarr/` prefix (no URI after the port). See [Reverse Proxy Setup](Reverse-Proxy-Setup).
 
 3. **SSH Tunnel**
    ```bash
@@ -397,22 +403,23 @@ Yes, as long as:
 ### Does Boxarr need internet access?
 
 Yes, for:
-- Fetching box office data
-- TMDB movie information
-- Movie posters
+- Fetching box office data from Box Office Mojo
+- Checking GitHub for a new Boxarr release
 
-No internet needed for:
-- Viewing cached data
-- Managing existing movies
+Film details from TMDB come through Radarr's movie lookup, so Radarr needs internet access too. Movie posters are loaded by your browser from their remote image URLs.
+
+Weeks already stored can still be viewed without internet access, but their posters may not load.
 
 ### Can I use a proxy?
 
-Yes, configure in environment:
+Yes. Boxarr's HTTP client (httpx) reads the standard proxy variables from the environment:
 
 ```bash
 HTTP_PROXY=http://proxy:8080
 HTTPS_PROXY=http://proxy:8080
 ```
+
+They apply to Boxarr's Radarr requests too, so if Radarr is on your local network, add its host to `NO_PROXY`.
 
 ### Why can't Boxarr connect to Radarr?
 
@@ -426,30 +433,26 @@ Common issues:
 
 ### Can I change the theme?
 
-Yes! Boxarr supports **Dark**, **Light**, and **Auto** (follows system preference) themes. Go to **Settings → UI → Theme** to switch. The default theme is Light.
+Yes! Boxarr supports **Light**, **Dark**, and **Follow System** (auto) themes. Choose one in **Settings → UI Settings → Theme** and save, or use the ☀️ / 🌙 / 💻 buttons in the top bar, which remember your choice in that browser. The default theme is Light.
 
 > **Note:** If you previously used the legacy "purple" or "blue" theme, it has been automatically migrated to Light.
 
 ### Is there a mobile app?
 
-No dedicated app, but the web interface is fully responsive and works well on mobile devices.
+No dedicated app. Use the web interface in your phone's browser; the movie grids adapt to narrow screens.
 
 ### Can I customize the dashboard?
 
-Yes, several customization options are available:
-- **Cards per row** — configurable per breakpoint (mobile, tablet, desktop, 4K)
-- **Show/hide descriptions** — toggle movie descriptions on cards
-- **Hide downloaded movies** — show only missing
-- **Show/hide revenue data**
+Only a little. **Settings → UI Settings** has the **Theme** and **Hide ignored movies**, and **Quality Upgrade Buttons** (under Automation Settings) shows or hides the upgrade button on cards. The Overview page filters by status, year and title, and the Weeks page by year. Card layout and descriptions cannot be changed: `cards_per_row` and `show_descriptions` under `boxarr.ui` are accepted in the settings file but no page uses them.
 
 ### How do I export data?
 
 Currently manual via API:
 ```bash
-# A week's chart (rank, title, weekend and total gross), fetched again from Box Office Mojo
+# A week's chart (top 10: rank, title, weekend and total gross), fetched again from Box Office Mojo
 curl http://localhost:8888/api/boxoffice/history/2024/W45 > week45.json
 
-# The current week, matched with Radarr
+# The last complete weekend's top 10, fetched again and matched with Radarr
 curl http://localhost:8888/api/boxoffice/current > current.json
 
 # One region's chart (default: the first configured region)
@@ -463,8 +466,9 @@ The data Boxarr stored for each week is also a JSON file, for example `/config/w
 ### Where are the logs?
 
 - **Docker**: `docker logs boxarr`
-- **File**: `/config/logs/boxarr.log`
-- **Web UI**: Settings → Logs (planned)
+- **File**: `/config/logs/boxarr.log`, with errors also in `/config/logs/error.log`
+
+There is no log viewer in the web interface.
 
 ### How do I enable debug logging?
 
@@ -480,11 +484,10 @@ If more than one is set, the order is `--log-level` > `BOXARR_LOG_LEVEL` > `LOG_
 
 | Color | Status | Meaning |
 |-------|--------|---------|
-| 🟢 Green | Downloaded | In your library |
-| 🔵 Blue | Downloading | Currently downloading |
-| 🟠 Orange | Missing | In Radarr, not downloaded |
-| 🔴 Red | Not in Radarr | Need to add |
-| 🟣 Purple | In Cinemas | Not yet available |
+| 🟢 Green | ✓ Downloaded | In Radarr, with a file |
+| 🟠 Orange | 🎬 In Cinemas | In Radarr, no file yet, and Radarr reports it as in cinemas |
+| 🔴 Red | ⬇ Missing | In Radarr, not downloaded |
+| ⚪ Grey | ➕ Not in Radarr | Not in your Radarr library; the card offers **Add to Radarr** |
 
 ### How do I report a bug?
 
@@ -500,27 +503,31 @@ If more than one is set, the order is `--log-level` > `BOXARR_LOG_LEVEL` > `LOG_
 
 ### How long is data kept?
 
-Default: **52 weeks** (1 year)
+Stored weeks are kept until you delete them; nothing removes them automatically.
 
-Configurable in settings or config file.
+The run history in `/config/history/` is pruned after each scheduled or triggered update: files older than **90 days** are deleted, except each week's latest run. To change that, set `history_retention_days` (7-365) under `boxarr:` → `data:` in `/config/local.yaml`. It is not on the Settings page.
 
 ### Can I delete old weeks?
 
 Yes:
-1. Go to dashboard
+1. Open **Weeks** in the top menu
 2. Find the week
-3. Click delete button
+3. Click its **Delete** button
 4. Confirm deletion
 
 ### Where is data stored?
 
 - **Configuration**: `/config/local.yaml`, which the setup page writes. A hand-written `/config/config.yaml` is read only while there is no `local.yaml` ([details](Configuration-Guide#settings-files))
 - **Weekly data**: `/config/weekly_pages/`
+- **Run history**: `/config/history/`
+- **Ignore list**: `/config/ignored_movies.json`
 - **Logs**: `/config/logs/`
+
+These are the Docker paths. A manual install should set the `BOXARR_DATA_DIRECTORY` environment variable, for example `BOXARR_DATA_DIRECTORY=./config`. Without it, only the logs go to `./config/logs`: the bundled `config/default.yaml` sets the data directory to `/config`, so the settings, weekly data, run history and ignore list go to `/config`, and settings saved on the setup page are not read back on the next start.
 
 ### Can I backup my data?
 
-Yes, backup the entire `/config` directory:
+Yes, backup the entire `/config` directory (with Docker, the host folder mounted there):
 ```bash
 tar -czf boxarr-backup.tar.gz /config
 ```
@@ -543,7 +550,7 @@ Yes! We welcome contributions:
 
 ### Is there a roadmap?
 
-Check our [GitHub Projects](https://github.com/iongpt/boxarr/projects) for planned features.
+Planned features and requests are discussed in [GitHub issues](https://github.com/iongpt/boxarr/issues) and [Discussions](https://github.com/iongpt/boxarr/discussions).
 
 ### How do I request features?
 

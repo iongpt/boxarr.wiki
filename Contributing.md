@@ -15,7 +15,6 @@ Thank you for your interest in contributing to Boxarr! We welcome contributions 
 - **Documentation** - Improve guides and API docs
 - **Bug reports** - Report issues you encounter
 - **Feature requests** - Suggest new capabilities
-- **Translations** - Help internationalize Boxarr
 - **Community support** - Help others in discussions
 
 ## 📋 Before You Start
@@ -39,6 +38,7 @@ For significant changes:
 - Python 3.10 or higher
 - Git
 - Docker (optional, for testing)
+- Node.js (optional; the JavaScript tests are skipped without it)
 
 ### Local Development
 
@@ -51,24 +51,21 @@ For significant changes:
 2. **Create Virtual Environment**
    ```bash
    python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   source venv/bin/activate
    ```
 
 3. **Install Dependencies**
    ```bash
    pip install -r requirements.txt
-   pip install -r requirements-dev.txt
+   pip install isort "bandit[toml]"
    ```
+   `requirements.txt` includes pytest, Black, Flake8 and MyPy. CI installs isort and Bandit separately, as above.
 
-4. **Install Pre-commit Hooks**
+4. **Run Development Server**
    ```bash
-   pre-commit install
+   BOXARR_DATA_DIRECTORY=./config python -m src.main
    ```
-
-5. **Run Development Server**
-   ```bash
-   python -m src.main --dev
-   ```
+   Open http://localhost:8888 to finish setup. Add `--log-level DEBUG` for more output. Set `BOXARR_DATA_DIRECTORY` as shown so the settings (`local.yaml`), logs and weekly data stay in `./config`. Without it, the bundled `config/default.yaml` sets the data directory to `/config`.
 
 ## 💻 Making Changes
 
@@ -89,11 +86,13 @@ For significant changes:
 
 3. **Write Tests**
    ```bash
-   # Add tests in tests/ directory
-   pytest tests/test_your_feature.py
+   # Add tests in tests/unit/ or tests/integration/
+   pytest tests/unit/test_your_feature.py
    ```
 
 4. **Run All Checks**
+
+   These are the checks CI fails on:
    ```bash
    # Format code
    black src/ tests/
@@ -102,14 +101,18 @@ For significant changes:
    isort src/ tests/
    
    # Lint code
-   flake8 src/ tests/
+   flake8 src/ tests/ --select=E9,F63,F7,F82
    
    # Type checking
-   mypy src/
+   mypy src/ --ignore-missing-imports --no-strict-optional
+   
+   # Security scan
+   bandit -r src/ --severity-level medium --skip B104,B608
    
    # Run all tests
    pytest
    ```
+   Plain `flake8 src/ tests/` and `mypy src/` report findings that CI does not block on.
 
 5. **Update Documentation**
    - Update README if needed
@@ -142,31 +145,12 @@ For significant changes:
 
 ### PR Title Format
 ```
-type: Brief description (fixes #123)
+type: Brief description
 ```
+Use the same commit types as above. Link issues in the description (`Fixes #123`), not in the title.
 
 ### PR Description Template
-```markdown
-## Description
-Brief description of changes
-
-## Type of Change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Documentation update
-
-## Testing
-- [ ] Tests pass locally
-- [ ] New tests added
-- [ ] Manual testing completed
-
-## Checklist
-- [ ] Code follows style guidelines
-- [ ] Self-review completed
-- [ ] Documentation updated
-- [ ] No new warnings
-```
+GitHub fills the description from `.github/pull_request_template.md`. Fill in its sections: Summary, Type of Change, Related Issues, Changes Made, Testing, Configuration Impact, Documentation Updates, Deployment Notes and Checklist.
 
 ### Review Criteria
 Your PR will be reviewed for:
@@ -191,7 +175,7 @@ pytest
 pytest --cov=src --cov-report=html
 
 # Run specific test file
-pytest tests/test_api.py
+pytest tests/unit/test_matcher.py
 
 # Run with verbose output
 pytest -v
@@ -203,7 +187,7 @@ pytest -v
 - Use fixtures for common setups
 - Mock external dependencies
 - Test edge cases
-- Aim for 80%+ coverage
+- Cover the behaviour you change (CI reports coverage but sets no minimum)
 
 ### Test Structure
 ```python
@@ -250,7 +234,7 @@ def calculate_score(value: int, multiplier: float = 1.0) -> float:
 - Include code examples
 - Add screenshots where helpful
 - Keep navigation intuitive
-- Update table of contents
+- Link new pages from the Quick Links on [Home](Home)
 
 ## 🎨 Code Style Guidelines
 
@@ -262,9 +246,9 @@ def calculate_score(value: int, multiplier: float = 1.0) -> float:
 - Prefer clarity over cleverness
 
 ### JavaScript/Frontend
-- Use consistent indentation (2 spaces)
-- Semicolons required
-- Use const/let, avoid var
+- Indent with 4 spaces
+- End statements with semicolons
+- Use const/let, avoid var. Exception: `iso-week.js` and `update-result.js` stay ES5 (`var`) because the unit tests also run them under Node
 - Meaningful function and variable names
 - Vanilla JS only — no frameworks
 
@@ -279,7 +263,6 @@ def calculate_score(value: int, multiplier: float = 1.0) -> float:
 
 ### Code of Conduct
 - **Be respectful and constructive** - Treat everyone with respect
-- **Follow the code of conduct** - Read and follow our CoC
 - **Help others learn** - Share knowledge generously
 - **Share knowledge** - Document your learnings
 - **Report issues clearly** - Provide reproduction steps
@@ -296,6 +279,8 @@ def calculate_score(value: int, multiplier: float = 1.0) -> float:
 - Be patient with responses
 
 ## 🐛 Reporting Issues
+
+A new issue offers the Bug Report and Feature Request templates from `.github/ISSUE_TEMPLATE/`. Fill in their sections; the examples below show what a useful report contains.
 
 ### Good Bug Report
 ```markdown
@@ -317,7 +302,8 @@ If applicable
 **Environment**
 - OS: [e.g., Ubuntu 22.04]
 - Docker version: [if applicable]
-- Boxarr version: [e.g., 1.2.3]
+- Boxarr version: [e.g., 2.2.0, shown next to the logo]
+- Radarr version: [e.g., 5.x]
 - Browser: [if applicable]
 
 **Logs**
@@ -350,13 +336,11 @@ We use semantic versioning (MAJOR.MINOR.PATCH):
 - **PATCH** - Bug fixes, backward compatible
 
 ### Release Checklist
-1. Update version in `__version__.py`
-2. Update CHANGELOG.md
-3. Create release branch
-4. Run full test suite
-5. Build Docker images
-6. Create GitHub release
-7. Update documentation
+1. Add a `## [X.Y.Z] - YYYY-MM-DD` section to `CHANGELOG.md` (Keep a Changelog format), moving any `[Unreleased]` entries into it, then commit it (`git add CHANGELOG.md && git commit -m "docs: update CHANGELOG for vX.Y.Z"`). `scripts/release` stops if the working tree has uncommitted changes
+2. Run the full test suite (a tag push does not run CI)
+3. Bump the version in `pyproject.toml` and in both fallbacks in `src/version.py`. `scripts/release vX.Y.Z` makes these edits, commits them, pushes the branch and pushes an annotated `vX.Y.Z` tag
+4. The `v*` tag starts the CD workflow. It builds `linux/amd64` and `linux/arm64` images, pushes them to `ghcr.io/iongpt/boxarr`, and creates the GitHub release from that version's `CHANGELOG.md` section
+5. Update documentation
 
 ## 📚 Learning Resources
 
@@ -370,8 +354,9 @@ boxarr/
 │   └── web/       # Frontend assets
 │       ├── templates/  # Jinja2 HTML templates
 │       └── static/     # CSS/JS files
-├── tests/         # Test files
-└── config/        # Runtime configuration
+├── tests/         # Test files (unit/, integration/, fixtures/)
+├── scripts/       # Release and helper scripts
+└── config/        # Bundled default.yaml; data directory when BOXARR_DATA_DIRECTORY=./config
 ```
 
 ### Key Technologies
@@ -387,9 +372,6 @@ boxarr/
 # Update dependencies
 pip install -U -r requirements.txt
 
-# Generate requirements
-pip freeze > requirements.txt
-
 # Clean Python cache
 find . -type d -name __pycache__ -exec rm -r {} +
 
@@ -400,13 +382,14 @@ docker build -t boxarr:dev .
 docker run -p 8888:8888 boxarr:dev
 ```
 
+The requirement files are kept by hand, so do not regenerate them with `pip freeze`. The Docker image installs only `requirements-prod.txt`: add a new runtime dependency there, to `requirements.txt` and to `pyproject.toml`.
+
 ## 🏆 Recognition
 
 ### Contributors
 All contributors are recognized in:
 - GitHub contributors page
 - Release notes
-- Special thanks section
 
 ### First-Time Contributors
 We especially welcome first-time contributors! Look for issues labeled:
@@ -419,12 +402,9 @@ We especially welcome first-time contributors! Look for issues labeled:
 ### Where to Ask
 - **Development questions**: [GitHub Discussions](https://github.com/iongpt/boxarr/discussions)
 - **Bug reports**: [GitHub Issues](https://github.com/iongpt/boxarr/issues)
-- **Security issues**: Email security@boxarr.dev (coming soon)
 
 ### Response Times
-- Issues: 1-3 days
-- PRs: 2-5 days
-- Security: < 24 hours
+There are no set response times. Issues and PRs are answered as maintainer time allows.
 
 ## 📜 License
 
