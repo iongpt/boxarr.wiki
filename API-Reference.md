@@ -126,6 +126,7 @@ Selected fields (full set supported by the app’s settings):
   "boxarr_features_auto_add": false,
   "boxarr_features_quality_upgrade": true,
   "boxarr_features_box_office_limit": 10,
+  "boxarr_features_box_office_region": ["domestic", "FR", "DE"],
   "boxarr_features_auto_tag_enabled": true,
   "boxarr_features_auto_tag_text": "boxarr",
   "boxarr_features_auto_add_limit": 10,
@@ -148,7 +149,9 @@ Selected fields (full set supported by the app’s settings):
 ```
 Notes:
 - A blank (or omitted) `radarr_api_key` keeps the stored key, under the same rule as [Test Radarr Connection](#test-radarr-connection): only together with the stored `radarr_url`. Any other URL needs the key (400). The saved file keeps the stored key.
-- The save merges into `/config/local.yaml` (since v2.1.2). The settings it writes are overwritten; every other key in the file, such as `radarr.search_for_movie`, `boxarr.url_base` or a top-level `log_level`, is kept. A file that cannot be read is first backed up to `local.yaml.broken`.
+- The save merges into `/config/local.yaml` (since v2.1.2). The settings it writes are overwritten; every other key in the file, such as `radarr.search_for_movie`, `boxarr.url_base` or a top-level `log_level`, is kept. A file that cannot be read is first backed up to `local.yaml.broken`. When there is no `local.yaml` yet, the save starts from `/config/config.yaml` instead (since v2.2.0), which is never written; see [Settings Files](Configuration-Guide#settings-files).
+- `boxarr_features_box_office_region` takes a list of area codes in the order wanted, or a string (`"NL"`, `"domestic,FR,DE"`); `"domestic"` or `""` is US & Canada. 1 to 5 regions. An empty list, more than 5 regions, or a token that is not a two-letter ASCII code (`null` and booleans included) is refused with 422. Omit it to keep the stored regions. While `BOXARR_FEATURES_BOX_OFFICE_REGION` is set, the environment wins over the saved value.
+- Since v2.2.0 the save applies the schedule (`boxarr_scheduler_enabled`, `boxarr_scheduler_cron`) to the running scheduler. The cron is checked for syntax only.
 - `boxarr_features_auto_add_min_gross` is a weekend gross in **US dollars** (0 – 1e12) and is rounded to whole dollars when saved. Omit it (or send `null`) to carry the stored value over; `boxarr_features_auto_add_min_gross_enabled` is a plain boolean and defaults to `false` when omitted.
 - `boxarr_ui_hide_ignored` also carries the stored value over when omitted, so a client must post an explicit `false` to turn it back off.
 - `boxoffice_timeout` and `radarr_timeout` (5–600 seconds) behave the same way: omitted means "keep the current value".
@@ -156,6 +159,14 @@ Notes:
 Response:
 ```json
 { "success": true, "message": "Configuration saved successfully!" }
+```
+If the running scheduler cannot take the new schedule, the file is still saved and the response adds a `warning` (since v2.2.0); a restart applies the schedule:
+```json
+{
+  "success": true,
+  "message": "Configuration saved successfully!",
+  "warning": "Settings saved, but the automatic update schedule could not be changed while Boxarr is running (...). Restart Boxarr to apply it."
+}
 ```
 
 ### Get Language Options
@@ -173,7 +184,7 @@ Response:
 }
 ```
 - `source`: `radarr` when the live list was fetched, `builtin` when the bundled snapshot was used (Radarr unreachable or not configured).
-- `suggested`: languages suggested for the currently selected **Box Office Region** (empty for a region with no suggestions). Suggestions are never written to the config on your behalf.
+- `suggested`: languages suggested for the configured **Box Office Regions**, each region's suggestions in region order and every language once (empty for regions with no suggestions). Suggestions are never written to the config on your behalf.
 
 ### Check for Update
 ```http
@@ -199,7 +210,10 @@ Response (example):
 ### Current Week (with Radarr matching when configured)
 ```http
 GET /api/boxoffice/current
+GET /api/boxoffice/current?region=FR
 ```
+Both box office endpoints fetch one region's chart live from Box Office Mojo; they do not read the stored, merged week (see [Weeks & Widget](#weeks--widget) for that). `?region=` (since v2.2.0) takes one area code, such as `FR`, or `domestic` for US & Canada. Without it, the first configured region is used. A malformed or non-ASCII code, or one Box Office Mojo has no market for, returns 400. A configured region Box Office Mojo has no market for returns 500.
+
 Response (array):
 ```json
 [
@@ -225,7 +239,9 @@ GET /api/boxoffice/history/{year}/W{week}
 Example:
 ```
 GET /api/boxoffice/history/2024/W45
+GET /api/boxoffice/history/2024/W45?region=domestic
 ```
+`?region=` works as for [Current Week](#current-week-with-radarr-matching-when-configured).
 Response (array):
 ```json
 [
@@ -276,9 +292,15 @@ Widget JSON:
 {
   "current_week": 45,
   "current_year": 2024,
-  "movies": [ {"rank": 1, "title": "Example", "gross": 100000000} ]
+  "movies": [
+    {"rank": 1, "title": "Example", "gross": 100000000, "region": "", "region_tag": "DOM"},
+    {"rank": 1, "title": "Exemple", "gross": 2500000, "region": "FR", "region_tag": "FR"}
+  ]
 }
 ```
+- `region` (since v2.2.0): the region the film's rank and gross are from, its best rank across regions. `""` is US & Canada; `null` for a week stored before v2.2.0.
+- `region_tag` (since v2.2.0): only in weeks with several regions, as on the weekly page's rank badges (`DOM` for US & Canada). The HTML widget prints it after the title.
+
 These two routes send `Access-Control-Allow-Origin: *`, so another dashboard can embed them. Since v2.1.2 no other route sends a CORS header.
 
 ---
@@ -344,10 +366,22 @@ Response:
 ```http
 POST /api/movies/add
 ```
-Request (supports either title or movie_title; optional tmdb_id):
+Request (supports either title or movie_title; optional tmdb_id, imdb_id and year):
 ```json
-{ "title": "Example Movie", "tmdb_id": 505642 }
+{ "title": "Example Movie", "tmdb_id": 505642, "imdb_id": "tt1234567", "year": 2025 }
 ```
+- With `tmdb_id`, that TMDB film is looked up directly.
+- Without it, the title search result with `imdb_id` (Box Office Mojo's IMDb ID) is taken; failing that, Radarr's lookup of that IMDb ID; failing that, a result of `year`, else the first (since v2.2.0).
+- If `imdb_id` is given and the film found has another IMDb ID, nothing is added (since v2.2.0). The response names both IDs in `error`:
+  ```json
+  {
+    "success": false,
+    "message": "Charted film not found on TMDB",
+    "error": "TMDB has no film with IMDb id tt1234567. Its lookup for 'Example Movie' found 'Example Movie' (1978), another film by its IMDb id (tt0078346), so nothing was added."
+  }
+  ```
+  With a `tmdb_id` whose film has another IMDb ID, `message` is `"This card shows another film"`.
+
 Response (success):
 ```json
 { "success": true, "message": "Added 'Example Movie' to Radarr", "movie_id": 789 }
@@ -422,11 +456,21 @@ Response (example):
   "timezone": "America/New_York",
   "next_run_time": "2025-09-09T23:00:00-04:00",
   "time_until_next": { "days": 1, "hours": 3, "minutes": 10, "total_hours": 27.2 },
-  "last_run": { "timestamp": "2025-09-03T23:00:01-04:00", "success": true, "matched_count": 6, "total_count": 10 },
+  "last_run": {
+    "timestamp": "2025-09-03T23:00:01-04:00",
+    "success": true,
+    "partial": false,
+    "region_status": [],
+    "error": null,
+    "matched_count": 6,
+    "total_count": 10
+  },
   "jobs": [ { "id": "box_office_update", "name": "Box Office Update", "next_run_time": "...", "pending": false } ],
   "auto_add_enabled": false
 }
 ```
+- `timezone` is the zone the job fires in and `next_run_time` is given in: the configured scheduler timezone, or the host's when that names no known zone. Since v2.2.0 the job really fires in it; before, it fired in the host's timezone.
+- `last_run` (since v2.2.0) can be a failed run, with `success: false` and its `error`. `partial` is true when the week was written but a region failed. `region_status` lists each region's [status](#region-status). Runs saved before v2.2.0 read as `success: true`, `partial: false` and an empty `region_status`.
 
 ### Trigger Update (manual run)
 ```http
@@ -434,17 +478,30 @@ POST /api/scheduler/trigger
 ```
 Response:
 ```json
-{ "success": true, "message": "Box office update completed", "movies_found": 10, "movies_added": 2 }
+{
+  "success": true,
+  "message": "Box office update completed",
+  "movies_found": 10,
+  "movies_added": 2,
+  "partial": false,
+  "region_status": [
+    { "region": "", "name": "US & Canada", "status": "ok", "bom_week": "2026W44", "weekend_start": "2026-10-30", "weekend_end": "2026-11-01", "movies": 10 }
+  ]
+}
 ```
+- `partial` and `region_status` are new in v2.2.0. When a region failed but the week was written, `success` is true, `partial` is true and the message ends with " with errors: " and the regions' errors.
+- When a week stored before v2.2.0 was kept because a region failed, `success` is false and the message reads "Kept the existing data for ...".
+- When no region could be fetched, `success` is false and `message` is the error.
 
-### Reload Scheduler (apply current cron)
+### Reload Scheduler (apply current settings)
 ```http
 POST /api/scheduler/reload
 ```
 Response:
 ```json
-{ "success": true, "message": "Scheduler reloaded with cron: 0 23 * * 2", "next_run": "...", "cron": "0 23 * * 2" }
+{ "success": true, "message": "Scheduler reloaded with cron: 0 23 * * 2", "next_run": "...", "cron": "0 23 * * 2", "timezone": "America/New_York" }
 ```
+Since v2.2.0 this applies the loaded schedule settings the way a save does: with automatic updates on, it starts a scheduler that is not running and reschedules the job on a new cron or timezone. With them off, it removes the job and answers `success: true`, `next_run: null` and the message "Automatic updates are turned off: nothing is scheduled". It does not re-read `/config/local.yaml`.
 
 ### History
 ```http
@@ -452,8 +509,22 @@ GET /api/scheduler/history
 ```
 Response:
 ```json
-{ "runs": [ { "timestamp": "2025-09-03T23:00:01Z", "week": "202435", "success": true, "movies_found": 10, "movies_added": 2 } ] }
+{
+  "runs": [
+    {
+      "timestamp": "2025-09-03T23:00:01",
+      "week": "202435",
+      "success": true,
+      "movies_found": 10,
+      "movies_added": 2,
+      "error": null,
+      "partial": false,
+      "region_status": []
+    }
+  ]
+}
 ```
+Since v2.2.0 this lists the 20 newest runs (each week's `_latest` copy no longer takes a slot), reports successful runs as successful, includes failed runs, and adds `error`, `partial` and `region_status` as in [Status](#status).
 
 ### Update a Specific Historical Week
 ```http
@@ -465,8 +536,35 @@ Request:
 ```
 Response:
 ```json
-{ "success": true, "message": "Updated week 2024W45", "movies_found": 10, "movies_added": 1 }
+{ "success": true, "message": "Updated week 2024W45", "movies_found": 10, "movies_added": 1, "partial": false, "region_status": [ ... ] }
 ```
+Every configured region is fetched (since v2.2.0). Other answers:
+- A region failed but the week was written: `success: true`, `partial: true`, and the message names the regions, for example `"Updated week 2024W45; FR failed"`.
+- A week stored before v2.2.0 was kept because a region failed: `success: false`, `partial: true`, `"Kept the existing data for 2024W45; FR failed"`.
+- None of several regions had a chart that weekend (or one region's chart was empty): `success: false`, `"No data found for week 2024W45"`.
+- No region could be fetched: HTTP 500. With one region the body is `{"detail": "..."}` as before; with several it also carries `success: false`, `partial: false` and `region_status`.
+
+### Region Status
+
+`region_status` (in `/trigger`, `/update-week`, `/status` `last_run` and `/history`, since v2.2.0) has one entry per configured region, in configured order:
+
+```json
+{
+  "region": "FR",
+  "name": "France",
+  "status": "stale",
+  "bom_week": "2026W44",
+  "weekend_start": "2026-11-04",
+  "weekend_end": "2026-11-08",
+  "movies": 10,
+  "error": "...",
+  "carried_from": "2026-11-05T23:00:12"
+}
+```
+- `region`: the area code, `""` for US & Canada. `name`: the name the pages use.
+- `status`: `ok`, `no_data` (Box Office Mojo has no chart that weekend; not a failure), `error` (the region could not be fetched; its films are missing from the week) or `stale` (it could not be fetched, and its rows from the stored week were kept).
+- `bom_week`, `weekend_start`, `weekend_end`: the Box Office Mojo weekend the chart covers.
+- `error`: only for `error` and `stale`. `carried_from`: for `stale`, when the kept rows were fetched.
 
 ---
 
@@ -498,6 +596,8 @@ Request:
 { "dry_run": false, "rate_limit_delay": 250 }
 ```
 Server-Sent Events: the response is a text/event-stream; each event line starts with `data: { ... }\n\n` and includes stages like `scanning`, `fetching`, `updating`, and `complete`.
+
+Since v2.2.0, for entries that store Box Office Mojo's IMDb ID (weeks built by v2.2.0 or later), the repair picks the TMDB film by that IMDb ID and does not store a film with another one.
 
 ---
 

@@ -73,7 +73,7 @@ docker-compose logs -f boxarr
 
 | Environment Variable | Description | Default | Example |
 |---------------------|-------------|---------|---------|
-| `TZ` | Timezone for scheduler | UTC | `America/New_York` |
+| `TZ` | Timezone for scheduler; wins over `boxarr.scheduler.timezone` in `local.yaml` ([details](Configuration-Guide#scheduler-timezone)) | _(unset: the scheduler uses `America/New_York`)_ | `America/New_York` |
 | `PORT` | Override web interface port | 8888 | `9999` |
 | `RADARR_API_KEY` | Radarr API key (overrides config file) | _(empty)_ | `abc123...` |
 | `BOXARR_DATA_DIRECTORY` | Data storage directory | `/config` | `/data/boxarr` |

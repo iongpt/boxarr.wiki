@@ -20,7 +20,7 @@ Yes, Boxarr is completely free and open source under the GPL v3 license.
 
 ### What data source does Boxarr use?
 
-Boxarr fetches box office data from Box Office Mojo, which provides weekly top 10 rankings and revenue information.
+Boxarr fetches box office data from Box Office Mojo, which provides weekly top 10 rankings and revenue information. Boxarr can follow up to 5 of its regional charts at once.
 
 ## 🚀 Installation Questions
 
@@ -100,13 +100,19 @@ Yes, all settings can be modified through the web interface at any time. Go to *
 ### How do I reset to default settings?
 
 1. Stop Boxarr
-2. Delete `/config/config.yaml`
+2. Delete `/config/local.yaml`, the file the setup page saves to. If you also wrote a `/config/config.yaml`, delete or rename it too: Boxarr reads it when there is no `local.yaml`, and the next save starts from it
 3. Restart Boxarr
 4. Complete setup wizard again
 
+Environment variables still apply after a reset. See [Settings Files](Configuration-Guide#settings-files).
+
 ### Can I track box office for a country other than the US?
 
-Yes. Set **Box Office Region** in Setup/Settings to any of the supported countries. Boxarr then fetches that country's Box Office Mojo weekend chart instead of the US & Canada domestic chart. Grosses are in **US dollars** for every region — Box Office Mojo publishes all of its regional charts in USD — so no conversion is applied. Changing the region applies to future fetches — use a week's **Regenerate** button to re-fetch an existing week for the new region.
+Yes. Tick one or more regions under **Box Office Regions** in Setup/Settings, up to 5 (several since v2.2.0). Boxarr fetches each region's Box Office Mojo weekend chart and merges them into one list per week; a film that charts in several regions appears once, and the weekly page has a tab for each region. Grosses are in **US dollars** for every region — Box Office Mojo publishes all of its regional charts in USD — so no conversion is applied. Changing the regions applies to future fetches — use a week's **Regenerate** button to re-fetch an existing week for the regions configured now. See [Box Office Tracking](Box-Office-Tracking#box-office-regions).
+
+### Why does my UK region fail?
+
+Box Office Mojo files the United Kingdom under `GB`, not `UK`. For a code it has no market for, Box Office Mojo returns the US & Canada chart, so since v2.2.0 Boxarr fails that region with "Box Office Mojo has no market 'UK' (did you mean GB?)" instead of storing the wrong chart. The setup page shows such a code as "UK (not in list)" with the same hint. Untick it and tick **United Kingdom**.
 
 ## 🎬 Movie Management Questions
 
@@ -148,7 +154,8 @@ Check these settings:
 - ✅ Auto-add is enabled
 - ✅ Movie is not on the **ignore list**
 - ✅ **Language filter** isn't excluding the movie (whitelist mode is fail-closed — a whitelist of names your Radarr never reports blocks everything, and logs a WARNING saying so)
-- ✅ **Minimum weekend gross** threshold isn't above the movie's weekend take
+- ✅ **Minimum weekend gross** threshold isn't above the movie's weekend take (with several regions, its best weekend gross in any of them)
+- ✅ Box Office Mojo and TMDB agree on the film's IMDb ID (see [below](#why-cant-i-add-a-film-that-is-on-the-chart))
 - ✅ Filters aren't too restrictive
 - ✅ Quality profile exists
 - ✅ Root folder is available
@@ -160,6 +167,12 @@ Yes:
 1. Navigate to the week you want
 2. Click **"Add to Radarr"** for any movie
 3. Or use **"Add All Missing"** button
+
+### Why can't I add a film that is on the chart?
+
+If **Add to Radarr** answers "TMDB has no film with IMDb id tt… Its lookup for '…' found '…' (…), another film by its IMDb id (tt…), so nothing was added", Box Office Mojo and TMDB disagree on the film's IMDb ID, for example because the film is new and TMDB does not list it yet. Since v2.2.0 Boxarr treats them as different films: the card shows no poster and no Ignore button, auto-add skips the film, and Add to Radarr refuses instead of adding the other film. Add the film in Radarr directly.
+
+If the message says the card's TMDB film has another IMDb ID than the charted film, the stored card still points at the other film. Press **Refresh Radarr Status** on the Overview page, or **Regenerate** on the week, then try again. Weeks stored before v2.2.0 need **Regenerate** once to get these exact-film picks.
 
 ### How do I ignore a movie?
 
@@ -178,15 +191,13 @@ You can view all ignored movies via `GET /api/movies/ignore`.
 
 ### When does Boxarr update?
 
-Default: **Tuesday at 11 PM** (your timezone)
+Default: **Wednesday at 11 PM**, New York time (`America/New_York`). The default cron is `0 23 * * 2`; Boxarr numbers the days from Monday=0, so `2` is Wednesday.
 
-This is when new box office data is typically available.
+To use another timezone, set `TZ` or `boxarr.scheduler.timezone` (see [Scheduler Timezone](Configuration-Guide#scheduler-timezone)). Since v2.2.0 the job fires in that zone; before, it fired in the host's timezone, which is UTC in Docker unless `TZ` is set.
 
 ### Can I change the update schedule?
 
-Yes, in **Settings → Scheduler**:
-- Use the dropdown for common schedules
-- Or enter a custom cron expression
+Yes, in **Settings → Update Day** and **Update Time**. Saving applies the new schedule to the running scheduler, with no restart (since v2.2.0). A custom cron goes in `boxarr.scheduler.cron` in `/config/local.yaml`, but the next save from the setup page replaces it with the two fields' values.
 
 ### How do I trigger a manual update?
 
@@ -197,9 +208,10 @@ Three ways:
 
 ### What happens if an update fails?
 
-- Boxarr logs the error
-- Previous data remains available
-- Next scheduled run will retry
+- Boxarr logs the error and saves the failed run to the run history (since v2.2.0). **Setup → Scheduler Debug → Last Run** shows "(failed)", with the error on hover
+- The stored week is left as it was
+- With several regions, a region that fails does not stop the others: they are saved, and the weekly page shows a banner for the failed region (see [When a Region Fails](Box-Office-Tracking#when-a-region-fails))
+- To retry, press **Trigger Now** or the week's **Regenerate** button
 - Check logs for error details
 
 ## 🗂️ Genre Folders Questions
@@ -439,6 +451,9 @@ curl http://localhost:8888/api/boxoffice/history/2024/W45 > week45.json
 
 # The current week, matched with Radarr
 curl http://localhost:8888/api/boxoffice/current > current.json
+
+# One region's chart (default: the first configured region)
+curl 'http://localhost:8888/api/boxoffice/history/2024/W45?region=FR' > week45-fr.json
 ```
 
 The data Boxarr stored for each week is also a JSON file, for example `/config/weekly_pages/2024W45.json`.
@@ -499,7 +514,7 @@ Yes:
 
 ### Where is data stored?
 
-- **Configuration**: `/config/config.yaml`
+- **Configuration**: `/config/local.yaml`, which the setup page writes. A hand-written `/config/config.yaml` is read only while there is no `local.yaml` ([details](Configuration-Guide#settings-files))
 - **Weekly data**: `/config/weekly_pages/`
 - **Logs**: `/config/logs/`
 

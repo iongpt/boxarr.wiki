@@ -106,8 +106,24 @@ radarr:
 
 3. **Verify scheduler:**
    - Check if enabled (Setup → Enable Automatic Updates)
-   - Verify cron expression (default: `0 23 * * 2`)
-   - Timezone: set `boxarr.scheduler.timezone` in `/config/local.yaml` or env `BOXARR_SCHEDULER_TIMEZONE` (default `America/New_York`).
+   - Verify cron expression (default: `0 23 * * 2`, which is **Wednesday** at 23:00: days count from Monday=0)
+   - Timezone: see [Wrong Execution Time](#wrong-execution-time) (default `America/New_York`).
+
+### A Region Failed or Shows a Warning
+
+With several box office regions, a region that cannot be fetched does not stop the others (since v2.2.0). The weekly page names it with ⚠️ on its Regions line and shows a banner:
+
+- **"the chart could not be fetched; its movies are missing from this week"**: the week was written without that region.
+- **"the last update could not fetch this chart, so the chart fetched on ... is shown"**: the region kept its rows from the week stored before.
+- **"Box Office Mojo has no chart for this weekend"**: not an error; Box Office Mojo published no chart for that region.
+
+The log has the error (`Could not fetch the FR chart for 2026W44: ...`) and the run's summary (`Updated week 2026W44; FR failed`). For a scheduled run or Trigger Now, `GET /api/scheduler/history` also gives it in `error`. Press **Regenerate** on the week to try again.
+
+A week stored before v2.2.0 is not updated while any region fails: the update reports "France failed, so the stored week was kept as it was" and the old week stays. It is replaced once every region answers.
+
+### Box Office Mojo Has No Market for a Code
+
+The log or the run says `Box Office Mojo has no market 'UK' (did you mean GB?): it returned the domestic chart instead`. Box Office Mojo answers a code it does not know with the US & Canada chart; since v2.2.0 Boxarr fails that region instead of storing the wrong chart. With only that region configured, the run fails. Use the code Box Office Mojo uses (`GB` for the United Kingdom): untick "UK (not in list)" in Setup → Box Office Regions and tick **United Kingdom**, or fix `box_office_region` / `BOXARR_FEATURES_BOX_OFFICE_REGION`.
 
 ### Box Office Fetch Timeouts
 
@@ -186,10 +202,11 @@ If a single week's data file becomes truncated or corrupt (for example, an inter
 2. **Check filters:**
    - Genre filters might be excluding movies
    - Age rating filters active
-   - Top X limit too restrictive
+   - **Maximum Movies to Add** reached: it counts the films actually added per run, across all regions (since v2.2.0)
    - **Language filter** might be excluding non-English movies (check Settings → Filter → Language Filter). Whitelist mode is fail-closed and matches Radarr's own language names: if none of the whitelisted names exist in your Radarr's vocabulary, *every* auto-add is blocked and the log carries a `WARNING` naming the unmatchable entries.
    - **Minimum weekend gross** threshold may be above the movie's weekend take (a domestic-sized threshold filters out an entire small-market chart)
    - **Ignore list** — the movie may be ignored (check `GET /api/movies/ignore`)
+   - **IMDb ID mismatch** — when Box Office Mojo and TMDB disagree on the film's IMDb ID, auto-add skips it (since v2.2.0; see [Add to Radarr Refuses a Film](#add-to-radarr-refuses-a-film))
 
 3. **Review logs:**
    ```bash
@@ -203,6 +220,15 @@ If a single week's data file becomes truncated or corrupt (for example, an inter
 2. **Verify quality profile exists**
 3. **Ensure root folder is available**
 4. **Check browser console for errors**
+
+#### Add to Radarr Refuses a Film
+
+Since v2.2.0 Boxarr picks the film by Box Office Mojo's IMDb ID. When the lookup finds only a film with another IMDb ID, for example because TMDB does not list a new film yet, the button refuses and names both IDs:
+
+- **"TMDB has no film with IMDb id tt… Its lookup for '…' found …, another film by its IMDb id (tt…), so nothing was added."** Add the film in Radarr directly. Auto-add skips it too, and tries again on later runs.
+- **"The card's TMDB film … has IMDb id …, but the charted film is …, so nothing was added."** The stored card still shows the other film. Press **Refresh Radarr Status** on the Overview page or **Regenerate** on the week, then try again.
+
+Weeks stored before v2.2.0 do not store Box Office Mojo's IMDb ID; press **Regenerate** on such a week to get exact-film picks.
 
 ### Quality Upgrade Issues
 
@@ -285,25 +311,30 @@ grep "Scheduler" /config/logs/boxarr.log
 #### Common Fixes
 
 1. **Enable scheduler:**
-   - Settings → Scheduler → Enable
+   - Setup → **Enable Automatic Updates**, then Save. Since v2.2.0 the running scheduler takes the change at once, without a restart, even when updates were off when Boxarr started. If the save shows a warning that the schedule could not be changed, restart Boxarr.
+   - **Reload** (Setup → Scheduler Debug) applies the loaded settings again, and since v2.2.0 starts a scheduler that is not running. It does not re-read `/config/local.yaml`.
 
-2. **Fix cron expression:**
+2. **Check the cron expression:**
+   Boxarr reads the cron with APScheduler, which numbers the days from Monday=0 to Sunday=6, not crontab's Sunday=0:
    ```
-   Valid: 0 23 * * 2
-   Invalid: 0 23 * * TUE
+   0 23 * * 2     Wednesday 23:00 (the default)
+   0 23 * * 1     Tuesday 23:00
+   0 23 * * TUE   Tuesday 23:00 (day names work too)
    ```
+   The setup page writes numeric days from its Update Day and Update Time fields, and each save replaces a hand-written cron.
 
-3. **Restart application:**
+3. **Restart application** (after editing `/config/local.yaml` or the environment):
   ```bash
   docker restart boxarr
   ```
 
 ### Wrong Execution Time
 
-1. **Check timezone:**
+1. **Check the scheduler's timezone:** Setup → Scheduler Debug → **Timezone**, or:
    ```bash
-   docker exec boxarr date
+   curl -s http://localhost:8888/api/scheduler/status | jq '.timezone, .next_run_time'
    ```
+   Since v2.2.0 the job fires in this zone. Before, it fired in the host's timezone (UTC in the Docker image unless `TZ` was set), whatever `boxarr.scheduler.timezone` said.
 
 2. **Set scheduler timezone:**
    - In `/config/local.yaml`:
@@ -312,12 +343,15 @@ grep "Scheduler" /config/logs/boxarr.log
        scheduler:
          timezone: America/Los_Angeles
      ```
-   - Or set `BOXARR_SCHEDULER_TIMEZONE=America/Los_Angeles` and restart.
-   - **Fallback:** If `BOXARR_SCHEDULER_TIMEZONE` is not set, Boxarr uses the `TZ` environment variable (defaults to `America/New_York`).
+   - Or set `BOXARR_SCHEDULER_TIMEZONE=America/Los_Angeles`, or `TZ=America/Los_Angeles`, and restart.
+   - **Order:** `BOXARR_SCHEDULER_TIMEZONE` > `TZ` > `boxarr.scheduler.timezone` > `America/New_York`. If the container sets `TZ` (the Docker examples do), the value in `local.yaml` is not used: change `TZ` instead.
+   - **Unknown names:** a zone name Boxarr does not know means the host's timezone, and the log says `Unknown timezone: ...`.
 
-3. **Verify in logs:**
+3. **Daylight saving:** a schedule close to a daylight-saving change can skip a week or run twice that weekend (an APScheduler 3.x behaviour). For example, Monday 00:00 (`0 0 * * 0`) in New York skips the Monday after the spring change, and Sunday 01:00 (`0 1 * * 6`) runs twice at the autumn change. Move the schedule away from the change hours; the default Wednesday 23:00 is not affected.
+
+4. **Verify in logs:**
    ```bash
-   grep "Next run" /config/logs/boxarr.log
+   grep -E "Next scheduled run|Timezone" /config/logs/boxarr.log
    ```
 
 ## 🐳 Docker Issues
@@ -457,10 +491,20 @@ If configuration is corrupted:
 
 2. **Reset to default:**
    - Stop Boxarr
-   - Delete `/config/local.yaml`
+   - Delete `/config/local.yaml`. If there is also a `/config/config.yaml`, rename or delete it too: Boxarr reads it when there is no `local.yaml`, and the first save starts from it
    - Start Boxarr and re-run setup at `/setup`
 
 3. **Reconfigure:** Use web UI setup wizard
+
+### Settings in config.yaml Are Ignored
+
+Boxarr reads `/config/local.yaml` when it exists and only otherwise `/config/config.yaml` (see [Settings Files](Configuration-Guide#settings-files)). Once the setup page has saved `local.yaml`, `config.yaml` is no longer read, and the log says so:
+
+```
+/config/config.yaml is not read: /config/local.yaml, which the setup page saves to, takes its place. Make changes in /config/local.yaml.
+```
+
+Since v2.2.0 the first save copies the settings of `config.yaml` into the new `local.yaml`. If your `local.yaml` was created by an earlier version, copy the settings you still need (such as `url_base`, the scheduler timezone, `log_level`, `radarr.search_for_movie` or the genre root folders) from `config.yaml` into `local.yaml`, then restart.
 
 ## 🔄 Update Issues
 

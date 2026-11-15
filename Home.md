@@ -80,7 +80,7 @@ Boxarr is your automated bridge between the box office and your media library. I
 
 | Feature | Description |
 |---------|-------------|
-| **📊 Weekly Tracking** | Automatically fetches top 10 box office movies every week |
+| **📊 Weekly Tracking** | Automatically fetches the top box office movies every week (default 10 per region) |
 | **🎯 Smart Matching** | Intelligently matches titles between Box Office Mojo and Radarr |
 | **⚡ Auto-Add** | Automatically adds trending movies with customizable filters |
 | **🗂️ Genre Folders** | Organize movies into different folders based on genre |
@@ -88,7 +88,7 @@ Boxarr is your automated bridge between the box office and your media library. I
 | **🔄 Quality Management** | Easy quality upgrades with one-click actions |
 | **📅 Scheduled Updates** | Set it and forget it - runs on your schedule |
 | **🚫 Ignore List** | Per-movie exclusion from auto-add |
-| **🌍 Box Office Regions** | Track the domestic or an international weekend chart (Box Office Mojo reports every region in USD) |
+| **🌍 Box Office Regions** | Track up to 5 Box Office Mojo weekend charts at once, domestic or international, merged into one list per week with a tab per region (Box Office Mojo reports every region in USD) |
 | **🔗 IMDb Matching** | High-confidence matching via IMDb IDs from Box Office Mojo |
 | **🏷️ Auto-Tagging** | Automatically tag Boxarr-added movies in Radarr |
 | **🔌 REST API** | Full API for integration and automation |
