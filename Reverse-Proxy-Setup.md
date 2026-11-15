@@ -73,7 +73,11 @@ your-domain.com {
 
 ### Important Notes
 
-1. **Configuration is read-only in UI**: For safety, the URL base can only be set via environment variable, not through the web interface. This prevents accidental lockouts.
+1. **Configuration is read-only in UI**: For safety, the URL base cannot be changed through the web interface. This prevents accidental lockouts. Set it with the `BOXARR_URL_BASE` environment variable, or with `url_base` under `boxarr:` in `/config/local.yaml`; the environment variable wins if both are set. Since 2.1.2, saving the setup page keeps a `url_base` set in `local.yaml`.
+   ```yaml
+   boxarr:
+     url_base: boxarr
+   ```
 
 2. **Restart required**: After setting or changing `BOXARR_URL_BASE`, you must restart Boxarr for the changes to take effect.
 
@@ -88,6 +92,7 @@ your-domain.com {
    BOXARR_URL_BASE="" python -m src.main
    
    # Or edit your docker-compose.yml and remove the BOXARR_URL_BASE line
+   # (or remove url_base from /config/local.yaml), then restart
    ```
 
 5. **No proxy changes needed for 2.1.2**: Since 2.1.2, Boxarr refuses changes that a browser sends from another website. Its own pages mark their requests with a custom `X-Boxarr-Request` header, and nginx, Traefik and Caddy forward custom request headers by default, so the configurations above keep working unchanged. Only a proxy you configured to strip unknown request headers must let `X-Boxarr-Request` through. If it does not, saving settings and the other buttons fail with a 403 "Cross-site request blocked" message that names this header.

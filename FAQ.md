@@ -215,8 +215,8 @@ Three ways:
 
 Yes:
 ```yaml
-- genres: ["Action", "Adventure", "Sci-Fi"]
-  path: "/movies/action"
+- genres: ["Action", "Adventure", "Science Fiction"]
+  root_folder: "/movies/action"
 ```
 
 Any movie with ANY of these genres will match.
@@ -226,11 +226,11 @@ Any movie with ANY of these genres will match.
 The **first matching rule** (by priority) wins:
 
 ```yaml
-rules:
+mappings:
   - genres: ["Horror"]     # Priority 0
-    path: "/scary"
+    root_folder: "/scary"
   - genres: ["Comedy"]      # Priority 1
-    path: "/funny"
+    root_folder: "/funny"
 ```
 
 A Horror-Comedy goes to `/scary` (first match).
@@ -434,8 +434,14 @@ Yes, several customization options are available:
 
 Currently manual via API:
 ```bash
-curl http://localhost:8888/api/boxoffice/week/2024-45 > week45.json
+# A week's chart (rank, title, weekend and total gross), fetched again from Box Office Mojo
+curl http://localhost:8888/api/boxoffice/history/2024/W45 > week45.json
+
+# The current week, matched with Radarr
+curl http://localhost:8888/api/boxoffice/current > current.json
 ```
+
+The data Boxarr stored for each week is also a JSON file, for example `/config/weekly_pages/2024W45.json`.
 
 ## 🔧 Troubleshooting Questions
 

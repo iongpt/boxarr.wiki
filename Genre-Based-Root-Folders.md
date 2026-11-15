@@ -43,53 +43,56 @@ Click **"Add Rule"** and configure:
 
 ### YAML Configuration
 
-For advanced users, edit `/config/root-folders.yaml`:
+For advanced users, the rules live in `/config/local.yaml`, under `radarr.root_folder_config`:
 
 ```yaml
-# Enable/disable the feature
-enabled: true
+radarr:
+  # Fallback when no rule matches (the Root Folder setting)
+  root_folder: "/movies/general"
 
-# Define your rules (evaluated top to bottom)
-rules:
-  # Scary movies go to a separate location
-  - genres: ["Horror", "Thriller"]
-    path: "/movies/scary"
-    priority: 0
-    
-  # Family-friendly content
-  - genres: ["Animation", "Family", "Kids"]
-    path: "/movies/family"
-    priority: 1
-    
-  # Educational content
-  - genres: ["Documentary", "Biography"]
-    path: "/movies/educational"
-    priority: 2
-    
-  # Action-packed movies
-  - genres: ["Action", "Adventure", "Sci-Fi", "Fantasy"]
-    path: "/movies/action"
-    priority: 3
-    
-  # Romantic movies
-  - genres: ["Romance", "Drama"]
-    path: "/movies/drama"
-    priority: 4
-    
-  # Comedy
-  - genres: ["Comedy"]
-    path: "/movies/comedy"
-    priority: 5
+  root_folder_config:
+    # Enable/disable the feature
+    enabled: true
 
-# Fallback when no rules match
-default_path: "/movies/general"
+    # Define your rules (evaluated top to bottom, first match wins)
+    mappings:
+      # Scary movies go to a separate location
+      - genres: ["Horror", "Thriller"]
+        root_folder: "/movies/scary"
+        priority: 0
 
-# Additional options
-options:
-  case_sensitive: false
-  log_decisions: true
-  strict_matching: false
+      # Family-friendly content
+      - genres: ["Animation", "Family"]
+        root_folder: "/movies/family"
+        priority: 1
+
+      # Educational content
+      - genres: ["Documentary"]
+        root_folder: "/movies/educational"
+        priority: 2
+
+      # Action-packed movies
+      - genres: ["Action", "Adventure", "Science Fiction", "Fantasy"]
+        root_folder: "/movies/action"
+        priority: 3
+
+      # Romantic movies
+      - genres: ["Romance", "Drama"]
+        root_folder: "/movies/drama"
+        priority: 4
+
+      # Comedy
+      - genres: ["Comedy"]
+        root_folder: "/movies/comedy"
+        priority: 5
 ```
+
+- **Genres** are compared with the movie's genres ignoring case, so use the TMDB names listed below (for example `Science Fiction`, not `Sci-Fi`).
+- **Order decides**: `priority` is only the rule's position (0 = first). Saving the setup page renumbers it to match the list order.
+- **`root_folder`** must be a root folder in Radarr. If it is not, the movie goes to the default root folder and a WARNING is logged.
+- There are no other options, per rule or global. Restart Boxarr after editing the file.
+
+Most examples below show only the `mappings:` list; the ones under **Examples** at the end are complete.
 
 ## 🎭 Genre Mappings
 
@@ -128,7 +131,7 @@ graph TD
     A[New Movie to Add] --> B{Genre Rules Enabled?}
     B -->|No| C[Use Default Root Folder]
     B -->|Yes| D[Get Movie Genres from TMDB]
-    D --> E[Evaluate Rules by Priority]
+    D --> E[Evaluate Next Rule, Top to Bottom]
     E --> F{Rule Match?}
     F -->|Yes| G[Use Matched Folder]
     F -->|No| H{More Rules?}
@@ -140,22 +143,22 @@ graph TD
 
 ### Priority System
 
-Rules are evaluated in order of priority (0 = highest):
+Rules are evaluated top to bottom, and the first rule that matches any of the movie's genres wins. `priority` is the rule's position (0 = first); reorder rules with the up/down buttons on the setup page, or by moving them in the list:
 
 ![Priority Evaluation](screenshots/priority-evaluation.png)
 
-**Example Movie:** "The Conjuring" with genres [Horror, Thriller, Mystery]
+**Example Movie:** "The Conjuring" with genres [Horror, Thriller]
 
 ```yaml
-rules:
+mappings:
   - genres: ["Mystery"]      # Priority 0 - Skipped
-    path: "/movies/mystery"
-    
+    root_folder: "/movies/mystery"
+
   - genres: ["Horror"]        # Priority 1 - MATCHED! ✓
-    path: "/movies/horror"
-    
+    root_folder: "/movies/horror"
+
   - genres: ["Thriller"]      # Priority 2 - Not evaluated
-    path: "/movies/thriller"
+    root_folder: "/movies/thriller"
 ```
 
 **Result:** Movie goes to `/movies/horror`
@@ -167,20 +170,20 @@ rules:
 Separate adult content from family-friendly:
 
 ```yaml
-rules:
+mappings:
   # Kids can access this
   - genres: ["Animation", "Family", "Adventure"]
-    path: "/media/kids"
+    root_folder: "/media/kids"
     priority: 0
-    
+
   # Teens section
   - genres: ["Action", "Comedy", "Romance"]
-    path: "/media/teens"
+    root_folder: "/media/teens"
     priority: 1
-    
+
   # Adult content
   - genres: ["Horror", "Thriller", "Crime"]
-    path: "/media/adults"
+    root_folder: "/media/adults"
     priority: 2
 ```
 
@@ -189,19 +192,18 @@ rules:
 Distribute across different storage devices:
 
 ```yaml
-rules:
+mappings:
   # 4K content on SSD
-  - genres: ["Action", "Sci-Fi", "Adventure"]
-    path: "/ssd/movies"
+  - genres: ["Action", "Science Fiction", "Adventure"]
+    root_folder: "/ssd/movies"
     priority: 0
-    
+
   # Large files on NAS
-  - genres: ["Documentary", "Biography"]
-    path: "/nas/documentaries"
+  - genres: ["Documentary"]
+    root_folder: "/nas/documentaries"
     priority: 1
-    
-  # Everything else on HDD
-default_path: "/hdd/movies"
+
+  # Everything else goes to the Root Folder setting (radarr.root_folder), e.g. /hdd/movies
 ```
 
 ### Language/Region Organization
@@ -209,20 +211,20 @@ default_path: "/hdd/movies"
 Organize by content origin:
 
 ```yaml
-rules:
+mappings:
   # Anime and Asian cinema
   - genres: ["Animation"]
-    path: "/movies/anime"
+    root_folder: "/movies/anime"
     priority: 0
-    
+
   # Bollywood
   - genres: ["Music", "Romance", "Drama"]
-    path: "/movies/bollywood"
+    root_folder: "/movies/bollywood"
     priority: 1
-    
+
   # European cinema
   - genres: ["Drama", "History"]
-    path: "/movies/european"
+    root_folder: "/movies/european"
     priority: 2
 ```
 
@@ -230,33 +232,33 @@ rules:
 
 ### Conditional Rules
 
-Use multiple genres for precise matching:
+A rule matches when the movie has **any** of its genres; there is no option to require all of them. A horror comedy therefore goes to whichever rule listing Horror or Comedy comes first:
 
 ```yaml
-rules:
-  # Only horror comedies
-  - genres: ["Horror", "Comedy"]
-    path: "/movies/horror-comedy"
-    match_all: true  # Must have BOTH genres
+mappings:
+  - genres: ["Horror"]       # A horror comedy matches here first
+    root_folder: "/movies/horror"
     priority: 0
+
+  - genres: ["Comedy"]
+    root_folder: "/movies/comedy"
+    priority: 1
 ```
 
 ### Storage Balancing
 
-Distribute based on expected file sizes:
+Distribute based on expected file sizes. Rules match on genre only; there is no quality condition:
 
 ```yaml
-rules:
+mappings:
   # High-bitrate action movies
-  - genres: ["Action", "Sci-Fi"]
-    path: "/large-storage/movies"
-    min_quality: "Remux-2160p"
+  - genres: ["Action", "Science Fiction"]
+    root_folder: "/large-storage/movies"
     priority: 0
-    
+
   # Smaller files
   - genres: ["Comedy", "Romance"]
-    path: "/small-storage/movies"
-    max_quality: "Bluray-1080p"
+    root_folder: "/small-storage/movies"
     priority: 1
 ```
 
@@ -265,18 +267,18 @@ rules:
 Different folders for different Plex/Jellyfin libraries:
 
 ```yaml
-rules:
+mappings:
   # Mom's movies
   - genres: ["Romance", "Drama", "Comedy"]
-    path: "/movies/mom"
-    
-  # Dad's movies  
+    root_folder: "/movies/mom"
+
+  # Dad's movies
   - genres: ["Action", "War", "Western"]
-    path: "/movies/dad"
-    
+    root_folder: "/movies/dad"
+
   # Kids' movies
   - genres: ["Animation", "Family"]
-    path: "/movies/kids"
+    root_folder: "/movies/kids"
 ```
 
 ## 🔍 Monitoring and Logs
@@ -367,11 +369,13 @@ Use the test interface:
 Just separate kids content:
 
 ```yaml
-enabled: true
-rules:
-  - genres: ["Animation", "Family"]
-    path: "/movies/kids"
-default_path: "/movies/general"
+radarr:
+  root_folder: "/movies/general"
+  root_folder_config:
+    enabled: true
+    mappings:
+      - genres: ["Animation", "Family"]
+        root_folder: "/movies/kids"
 ```
 
 ### Complex Setup
@@ -379,45 +383,38 @@ default_path: "/movies/general"
 Full organization system:
 
 ```yaml
-enabled: true
-rules:
-  # Premium content
-  - genres: ["Action", "Sci-Fi"]
-    path: "/nvme/movies-4k"
-    quality_profile: "Ultra-HD"
-    priority: 0
-    
-  # Restricted content
-  - genres: ["Horror", "Thriller"]
-    path: "/secure/adult-movies"
-    min_age_rating: "R"
-    priority: 1
-    
-  # Educational
-  - genres: ["Documentary"]
-    path: "/nas/educational"
-    quality_profile: "HD-1080p"
-    priority: 2
-    
-  # Kids
-  - genres: ["Animation", "Family"]
-    path: "/shared/kids"
-    max_age_rating: "PG"
-    priority: 3
-    
-  # Archive
-  - genres: ["History", "Biography"]
-    path: "/archive/historical"
-    priority: 4
+radarr:
+  root_folder: "/media/movies"
+  root_folder_config:
+    enabled: true
+    mappings:
+      # Premium content
+      - genres: ["Action", "Science Fiction"]
+        root_folder: "/nvme/movies-4k"
+        priority: 0
 
-default_path: "/media/movies"
+      # Restricted content
+      - genres: ["Horror", "Thriller"]
+        root_folder: "/secure/adult-movies"
+        priority: 1
 
-options:
-  case_sensitive: false
-  log_decisions: true
-  validate_paths: true
-  fallback_on_error: true
+      # Educational
+      - genres: ["Documentary"]
+        root_folder: "/nas/educational"
+        priority: 2
+
+      # Kids
+      - genres: ["Animation", "Family"]
+        root_folder: "/shared/kids"
+        priority: 3
+
+      # Archive
+      - genres: ["History"]
+        root_folder: "/archive/historical"
+        priority: 4
 ```
+
+A rule sets only the folder: it has no quality profile, age-rating or other options.
 
 ## 🔗 Related Features
 

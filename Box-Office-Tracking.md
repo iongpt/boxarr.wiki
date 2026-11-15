@@ -294,11 +294,11 @@ Organize movie display:
 The interface updates automatically:
 
 ```javascript
-// Updates every 30 seconds
-- Check Radarr status
-- Update download progress
+// Weekly pages: on load, every 5 seconds for the first minute, then every 30 seconds
+- Check Radarr status (Downloaded, Missing, In Cinemas)
 - Refresh quality info
-- Update availability
+// Overview page: once after load
+// Connection indicator (/api/health): every 30 seconds
 ```
 
 ### Progress Indicators

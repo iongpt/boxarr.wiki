@@ -46,8 +46,6 @@ services:
       - ./config:/config
     environment:
       - TZ=America/New_York  # Set your timezone
-      - PUID=1000            # Optional: Set user ID
-      - PGID=1000            # Optional: Set group ID
     restart: unless-stopped
     # No healthcheck block needed: the image's own HEALTHCHECK probes
     # /api/health every 30s on the port set by BOXARR_PORT or PORT
@@ -76,8 +74,6 @@ docker-compose logs -f boxarr
 | Environment Variable | Description | Default | Example |
 |---------------------|-------------|---------|---------|
 | `TZ` | Timezone for scheduler | UTC | `America/New_York` |
-| `PUID` | User ID for file permissions | 1000 | `1001` |
-| `PGID` | Group ID for file permissions | 1000 | `1001` |
 | `PORT` | Override web interface port | 8888 | `9999` |
 | `RADARR_API_KEY` | Radarr API key (overrides config file) | _(empty)_ | `abc123...` |
 | `BOXARR_DATA_DIRECTORY` | Data storage directory | `/config` | `/data/boxarr` |
@@ -85,6 +81,8 @@ docker-compose logs -f boxarr
 | `BOXARR_LOG_LEVEL` | Logging verbosity; wins over `LOG_LEVEL` and `log_level` in `local.yaml` ([details](Troubleshooting#enable-debug-logging)) | INFO | `DEBUG` |
 
 > **Note:** Environment variables take precedence over values in YAML config files. This allows you to set sensitive values (like API keys) via env vars while keeping the rest in config files.
+>
+> The image does not use `PUID`/`PGID`; setting them has no effect.
 
 ## 🖥️ Manual Installation
 
@@ -312,7 +310,7 @@ After installation, verify Boxarr is running correctly:
 | Issue | Solution |
 |-------|----------|
 | **Port 8888 already in use** | Change port mapping: `-p 8889:8888` |
-| **Permission denied errors** | Set correct PUID/PGID in Docker |
+| **Permission denied errors** | Make sure the mounted config directory is writable by the container (the image ignores PUID/PGID) |
 | **Cannot connect to UI** | Check firewall rules, ensure container is running |
 | **Module not found errors** | Ensure all dependencies are installed |
 | **Config not persisting** | Verify volume mount path is correct |
