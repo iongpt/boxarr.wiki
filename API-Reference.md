@@ -470,7 +470,7 @@ Response (example):
 }
 ```
 - `timezone` is the zone the job fires in and `next_run_time` is given in: the configured scheduler timezone, or the host's when that names no known zone. Since v2.2.0 the job really fires in it; before, it fired in the host's timezone.
-- `last_run` (since v2.2.0) can be a failed run, with `success: false` and its `error`. `partial` is true when the week was written but a region failed. `region_status` lists each region's [status](#region-status). Runs saved before v2.2.0 read as `success: true`, `partial: false` and an empty `region_status`.
+- `last_run` (since v2.2.0) can be a failed run, with `success: false` and its `error`. `partial` is true when a region failed: with `success: true` the week was written without it; with `success: false` a week stored before v2.2.0 was kept as it was. `region_status` lists each region's [status](#region-status). Runs saved before v2.2.0 read as `success: true`, `partial: false` and an empty `region_status`.
 
 ### Trigger Update (manual run)
 ```http
@@ -490,7 +490,7 @@ Response:
 }
 ```
 - `partial` and `region_status` are new in v2.2.0. When a region failed but the week was written, `success` is true, `partial` is true and the message ends with " with errors: " and the regions' errors.
-- When a week stored before v2.2.0 was kept because a region failed, `success` is false and the message reads "Kept the existing data for ...".
+- When a week stored before v2.2.0 was kept because a region failed, `success` is false, `partial` is true and the message reads "Kept the existing data for ...".
 - When no region could be fetched, `success` is false and `message` is the error.
 
 ### Reload Scheduler (apply current settings)

@@ -38,7 +38,7 @@ Each run fetches every configured region, one after another with a one-second pa
 - **Maximum Movies to Add** (`auto_add_limit`) is one cap per run across all regions, in combined chart order, and counts only the films actually added.
 - **Minimum Weekend Gross** compares a film's best weekend gross in any region.
 
-With one region, the stored week and the pages are the same as before v2.2.0.
+With one region, the weekly and Overview pages look as they did before v2.2.0.
 
 #### When a Region Fails
 
@@ -148,7 +148,7 @@ Boxarr follows each movie's link on Box Office Mojo to its release page and extr
 
 When the chart film and a library film both have an IMDb ID and the IDs differ, Boxarr does not match them by title either (since v2.1.2). A new sequel, spin-off or remake, such as "Wicked: For Good" or "Superman" (2025), is no longer shown as the older film you already have, and with auto-add on it can now be added. Weeks stored before the upgrade keep their old links until you **Regenerate** them.
 
-Since v2.2.0, the matcher skips only that conflicting library film and then tries a library film with the same whole title whose IMDb ID does not differ. The 2025 "Superman" in your library is matched even when the 1978 film is there too.
+Since v2.2.0, the matcher skips only that conflicting library film and then tries a library film with the same whole title (exact, normalized, or without its leading article) whose IMDb ID does not differ. For example, the 2025 "Superman" that Radarr lists without an IMDb ID is matched even when the 1978 film is in your library too. Base titles, subtitles and fuzzy matching are not tried again, so "Avatar: Fire and Ash" is never matched to "Avatar: The Way of Water".
 
 ### Picking the Exact Film
 

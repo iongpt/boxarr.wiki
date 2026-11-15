@@ -279,7 +279,7 @@ Quick upgrade options for existing movies.
 Monitor and control the update scheduler.
 
 ### Service Status
-- **Display**: Shows "Running" or "Stopped"
+- **Display**: "Running" when the weekly job is scheduled, "Running (No Jobs)" when automatic updates were turned off while Boxarr ran, "Not Running" when they were off at startup
 - **Green indicator**: Service is active
 - **Purpose**: Verify scheduler is operational
 
@@ -295,7 +295,7 @@ Monitor and control the update scheduler.
   - "(7/10 matched, France failed)" when the week was written without a region that failed
   - "(no chart)" when Box Office Mojo had no chart in any of several regions; this is not a failure
   - "(failed)" otherwise, with the run's error on hover (failed runs are saved since v2.2.0)
-- **Format**: Same as Next Run
+- **Format**: Locale date and time, in the browser's timezone (Next Run is in the scheduler's)
 - **Shows**: "No previous runs" if not yet run
 
 ### Active Jobs
