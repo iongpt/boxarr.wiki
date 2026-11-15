@@ -18,16 +18,18 @@ The first section establishes the connection to your Radarr instance.
 - **Note**: Include the protocol (http/https) and port number
 
 ### Radarr API Key
-- **Field**: Text input for authentication token
+- **Field**: Password input for authentication token
 - **Location in Radarr**: Settings → General → Security → API Key
 - **Format**: 32-character alphanumeric string
 - **Security**: Keep this key secret and secure
+- **Once saved**: The key is never sent back to the browser (since v2.1.2). The field stays empty and reads "Stored - leave blank to keep"; left blank, Test Connection and Save use the stored key, but only with the stored Radarr URL. Type the key again to change it or to use a different Radarr URL.
 
 ### Radarr Timeout
 - **Setting**: `radarr_timeout` (env `RADARR_TIMEOUT`) — configuration/environment only, there is no input for it on the setup page
 - **Default**: 120 seconds
 - **Range**: 5–600 seconds
 - **Purpose**: HTTP timeout for Radarr API requests
+- **Connecting**: Since v2.1.2, connecting to Radarr gives up after at most 10 seconds (sooner if `radarr_timeout` is lower). This setting still limits how long Boxarr waits for Radarr's answer.
 - **When to increase**: Slow networks, large libraries, or Radarr running on low-power hardware
 - **Note**: Preserved across configuration saves (along with the Box Office timeout)
 
@@ -416,6 +418,7 @@ Instructions for accessing configuration.
 - **Action**: Saves all settings and restarts services
 - **Confirmation**: Shows success message
 - **Note**: Some changes require service restart
+- **Keeps other settings**: Saving merges into `/config/local.yaml` (since v2.1.2). Settings the page does not show, such as `radarr.search_for_movie`, `radarr.monitor_option`, `boxarr.url_base` or a top-level `log_level`, are kept; before, a save removed them.
 
 ## Navigation
 

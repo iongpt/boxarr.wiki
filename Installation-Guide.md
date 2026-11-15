@@ -49,12 +49,12 @@ services:
       - PUID=1000            # Optional: Set user ID
       - PGID=1000            # Optional: Set group ID
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8888/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+    # No healthcheck block needed: the image's own HEALTHCHECK probes
+    # /api/health every 30s on the port set by BOXARR_PORT or PORT
+    # (default 8888). A port set only in local.yaml is not seen by it.
 ```
+
+> **Upgrading from an older compose file:** remove a `healthcheck:` block that probes `http://localhost:8888/api/health`. It overrides the image's own check, which follows `BOXARR_PORT` / `PORT` since v2.1.2, and reports the container unhealthy if you move the port.
 
 2. **Start the container:**
 
@@ -82,7 +82,7 @@ docker-compose logs -f boxarr
 | `RADARR_API_KEY` | Radarr API key (overrides config file) | _(empty)_ | `abc123...` |
 | `BOXARR_DATA_DIRECTORY` | Data storage directory | `/config` | `/data/boxarr` |
 | `BOXARR_URL_BASE` | URL base for reverse proxy | _(empty)_ | `boxarr` |
-| `BOXARR_LOG_LEVEL` | Logging verbosity | INFO | `DEBUG` |
+| `BOXARR_LOG_LEVEL` | Logging verbosity; wins over `LOG_LEVEL` and `log_level` in `local.yaml` ([details](Troubleshooting#enable-debug-logging)) | INFO | `DEBUG` |
 
 > **Note:** Environment variables take precedence over values in YAML config files. This allows you to set sensitive values (like API keys) via env vars while keeping the rest in config files.
 

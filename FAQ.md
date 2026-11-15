@@ -354,13 +354,16 @@ Since Boxarr has no authentication:
 
 This is by design - Boxarr trusts your local network.
 
+Since v2.1.2, other websites open in your browser can no longer read your Radarr API key or change Boxarr through your browser. This is not a login: anyone who can reach Boxarr directly can still do everything listed above.
+
 ### Are my Radarr credentials safe?
 
 Yes, with caveats:
-- Stored locally in `/config/config.yaml`
+- Stored locally in `/config/local.yaml` (written with mode 0600)
 - Never transmitted to external services
 - Only used for Radarr API calls
-- **BUT** anyone with Boxarr access can view them in settings
+- Never sent to the browser (since v2.1.2): the setup page shows an empty key field ("Stored - leave blank to keep"), and the API returns `***` instead of the key
+- **BUT** anyone with Boxarr access can still change settings and use your Radarr through Boxarr, because there is no login
 
 ### How can I improve security?
 
@@ -444,9 +447,13 @@ curl http://localhost:8888/api/boxoffice/week/2024-45 > week45.json
 
 ### How do I enable debug logging?
 
-1. **Settings → Logging**
-2. Set level to **DEBUG**
-3. Save and restart
+There is no logging setting in the web UI. Use one of these, then restart:
+
+1. **Environment variable**: `BOXARR_LOG_LEVEL=DEBUG` (or `LOG_LEVEL=DEBUG`)
+2. **Config file**: `log_level: "DEBUG"` at the top level of `/config/local.yaml`
+3. **Command line** (manual install): `python -m src.main --log-level DEBUG`
+
+If more than one is set, the order is `--log-level` > `BOXARR_LOG_LEVEL` > `LOG_LEVEL` > `local.yaml` > INFO. Level names are case-insensitive, and `WARN` is accepted.
 
 ### What do the status colors mean?
 

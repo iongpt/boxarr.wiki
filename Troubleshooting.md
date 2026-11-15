@@ -23,7 +23,9 @@ docker ps | grep boxarr
 
 ### Enable Debug Logging
 
-For detailed diagnostics, set `LOG_LEVEL=DEBUG` in the container environment (or set `log_level: "DEBUG"` in `/config/local.yaml`), restart, reproduce the issue, and check `/config/logs/boxarr.log`.
+For detailed diagnostics, set `BOXARR_LOG_LEVEL=DEBUG` or `LOG_LEVEL=DEBUG` in the container environment (or set `log_level: "DEBUG"` at the top level of `/config/local.yaml`), restart, reproduce the issue, and check `/config/logs/boxarr.log`. For a manual install, `python -m src.main --log-level DEBUG` works too.
+
+All of these take effect since v2.1.2. If more than one is set, the order is `--log-level` > `BOXARR_LOG_LEVEL` > `LOG_LEVEL` > `local.yaml` > INFO, so if you set both variables, remove one. Level names are case-insensitive and `WARN` is accepted. An unknown name in the environment or `local.yaml` logs a warning and falls back to INFO.
 
 ## 🔌 Connection Issues
 
@@ -394,6 +396,14 @@ Ensure the directory is writable by the container’s user. (PUID/PGID env vars 
 2. **Check base URL:** Ensure correct if using reverse proxy
 3. **Verify static files:** Check `/static/` accessibility
 
+### "Cross-site request blocked" (403)
+
+Since v2.1.2, Boxarr refuses changes that a browser sends from another website, and it recognises its own pages by an `X-Boxarr-Request` header (see [API Reference](API-Reference#cross-site-protection)).
+
+1. **Reload the page:** a tab opened before the upgrade still runs the old script, which does not send the header.
+2. **Check your reverse proxy:** nginx, Traefik and Caddy pass the header by default. A proxy configured to strip unknown request headers must let `X-Boxarr-Request` through.
+3. **Check the logs:** each refusal is logged at WARNING as `Blocked cross-site ...` with the request's `Origin`, `Sec-Fetch-Site` and host headers.
+
 ## 🔐 Security Notes
 
 Boxarr does not currently include built‑in authentication. To restrict access:
@@ -436,7 +446,7 @@ Firewall checks:
 
 ### Configuration Reset
 
-> **Automatic recovery (v2.0.0+):** If `/config/local.yaml` is unreadable (corrupt YAML or an unexpected shape), Boxarr no longer crashes on startup. It preserves the original file as `local.yaml.broken` (a timestamp suffix is added if a `.broken` backup already exists) and boots into setup mode with defaults, so your original settings are kept for inspection.
+> **Automatic recovery (v2.0.0+):** If `/config/local.yaml` is unreadable (corrupt YAML or an unexpected shape), Boxarr no longer crashes on startup. It preserves the original file as `local.yaml.broken` (a timestamp suffix is added if a `.broken` backup already exists) and boots into setup mode with defaults, so your original settings are kept for inspection. Since v2.1.2 this also covers values YAML cannot build, such as an impossible date, and saving the setup page over an unreadable file backs it up to `local.yaml.broken` first.
 
 If configuration is corrupted:
 
@@ -487,7 +497,7 @@ If configuration is corrupted:
    rm /config/weekly_pages/2023*.json
    ```
 
-3. **Reduce logging:** set `LOG_LEVEL=WARNING` and restart.
+3. **Reduce logging:** set `BOXARR_LOG_LEVEL=WARNING` (or `LOG_LEVEL`, or `log_level` in `/config/local.yaml`; see [Enable Debug Logging](#enable-debug-logging)) and restart.
 
 ### High Memory Usage
 - Limit the number of concurrent dashboard tabs and/or lower page size.

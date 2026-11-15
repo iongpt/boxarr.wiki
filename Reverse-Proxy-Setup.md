@@ -89,3 +89,5 @@ your-domain.com {
    
    # Or edit your docker-compose.yml and remove the BOXARR_URL_BASE line
    ```
+
+5. **No proxy changes needed for 2.1.2**: Since 2.1.2, Boxarr refuses changes that a browser sends from another website. Its own pages mark their requests with a custom `X-Boxarr-Request` header, and nginx, Traefik and Caddy forward custom request headers by default, so the configurations above keep working unchanged. Only a proxy you configured to strip unknown request headers must let `X-Boxarr-Request` through. If it does not, saving settings and the other buttons fail with a 403 "Cross-site request blocked" message that names this header.

@@ -102,6 +102,8 @@ Boxarr uses intelligent matching to link box office titles with Radarr:
 
 Boxarr follows each movie's link on Box Office Mojo to its release page and extracts the IMDb ID (e.g., `tt27047903`). This ID is then used to match directly against your Radarr library, providing the most reliable match possible before falling back to title-based strategies.
 
+When the chart film and a library film both have an IMDb ID and the IDs differ, Boxarr does not match them by title either (since v2.1.2). A new sequel, spin-off or remake, such as "Wicked: For Good" or "Superman" (2025), is no longer shown as the older film you already have, and with auto-add on it can now be added. Weeks stored before the upgrade keep their old links until you **Regenerate** them.
+
 ### Title Normalization
 
 The matcher handles common variations:

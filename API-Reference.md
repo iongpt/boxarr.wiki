@@ -11,6 +11,17 @@ Boxarr exposes a REST API used by the Web UI and for integrations. Endpoints ret
 
 Note on reverse proxy and URL base:
 - If you set `BOXARR_URL_BASE=boxarr` (or configure a base path), all paths are automatically prefixed. For example, the health endpoint becomes `/boxarr/api/health` and docs `/boxarr/api/docs`.
+- Behind a reverse proxy, the [cross-site protection](#cross-site-protection) needs no proxy changes. Boxarr's own pages and the interactive docs mark their requests with an `X-Boxarr-Request` header, which nginx, Traefik and Caddy pass through by default. See [Reverse Proxy Setup](Reverse-Proxy-Setup).
+
+### Cross-site protection
+
+Since v2.1.2, Boxarr refuses changes that a browser sends from another website:
+
+- Every request that is not GET, HEAD or OPTIONS is checked before it reaches the endpoint. If a browser sent it from another site, the answer is **403** with `{"success": false, "message": "Cross-site request blocked: ...", "detail": "..."}`, and the refusal is logged at WARNING.
+- **curl, scripts and other server-side callers are not affected.** They send no `Origin` or `Sec-Fetch-Site` header, so the [examples](#examples) below work as before.
+- A browser-based client on another origin would have to send `X-Boxarr-Request: 1`, but it cannot: a custom header needs a CORS preflight, and Boxarr answers none. Call the API from a script or a server instead.
+- The interactive docs at `/api/docs` add the header themselves, so "Try it out" works.
+- Only `GET /api/widget` and `GET /api/widget/json` can be read from other origins (see [Widget](#widget-embeddable)).
 
 ---
 
@@ -30,6 +41,7 @@ Response:
   "scheduler_enabled": true
 }
 ```
+`radarr_connected` is a cached value (since v2.1.2). A background check asks Radarr, and its answer is reused for 30 seconds, so the value can be up to about 30 seconds old and reads `false` until the first check answers. In exchange, this endpoint answers at once even while Radarr hangs, which keeps the Docker healthcheck healthy.
 
 ---
 
@@ -49,6 +61,7 @@ Response:
   "auto_add": false
 }
 ```
+`radarr_api_key` is `"***"` when a key is stored and `""` when none is. The key itself is never returned, by this or any other endpoint.
 
 ### Get Root Folder Mapping
 ```http
@@ -75,6 +88,8 @@ Request:
 ```json
 { "url": "http://radarr:7878", "api_key": "your-api-key" }
 ```
+A blank (or omitted) `api_key` uses the stored key, but only when `url` is the stored Radarr URL. Case in the scheme and host, a default port and a trailing slash do not count as differences. With any other URL a blank key is refused with 400 and `{"success": false, "message": "Enter the Radarr API key to use a different Radarr URL. ..."}`, so the stored key is never sent to a URL the caller chose.
+
 Response (success):
 ```json
 {
@@ -132,6 +147,8 @@ Selected fields (full set supported by the app’s settings):
 }
 ```
 Notes:
+- A blank (or omitted) `radarr_api_key` keeps the stored key, under the same rule as [Test Radarr Connection](#test-radarr-connection): only together with the stored `radarr_url`. Any other URL needs the key (400). The saved file keeps the stored key.
+- The save merges into `/config/local.yaml` (since v2.1.2). The settings it writes are overwritten; every other key in the file, such as `radarr.search_for_movie`, `boxarr.url_base` or a top-level `log_level`, is kept. A file that cannot be read is first backed up to `local.yaml.broken`.
 - `boxarr_features_auto_add_min_gross` is a weekend gross in **US dollars** (0 – 1e12) and is rounded to whole dollars when saved. Omit it (or send `null`) to carry the stored value over; `boxarr_features_auto_add_min_gross_enabled` is a plain boolean and defaults to `false` when omitted.
 - `boxarr_ui_hide_ignored` also carries the stored value over when omitted, so a client must post an explicit `false` to turn it back off.
 - `boxoffice_timeout` and `radarr_timeout` (5–600 seconds) behave the same way: omitted means "keep the current value".
@@ -262,6 +279,7 @@ Widget JSON:
   "movies": [ {"rank": 1, "title": "Example", "gross": 100000000} ]
 }
 ```
+These two routes send `Access-Control-Allow-Origin: *`, so another dashboard can embed them. Since v2.1.2 no other route sends a CORS header.
 
 ---
 

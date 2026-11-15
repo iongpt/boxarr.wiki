@@ -283,21 +283,21 @@ rules:
 
 ### Decision Logging
 
-Enable detailed logging to see folder decisions:
+A genre-mapped folder is logged at INFO. The default-folder decision is logged at DEBUG, so enable debug logging to see every decision: set `log_level` at the top level of `/config/local.yaml` (or set `BOXARR_LOG_LEVEL=DEBUG` in the environment) and restart:
 
 ```yaml
-options:
-  log_decisions: true
-  log_level: "DEBUG"
+log_level: "DEBUG"
 ```
 
 View logs at `/config/logs/boxarr.log`:
 
 ```
-INFO: Movie "Dune" matched rule #3 (Sci-Fi) → /movies/scifi
-INFO: Movie "Frozen" matched rule #1 (Animation) → /movies/family
-WARN: Movie "Unknown" no genre match → /movies/general (default)
+INFO: Using genre-mapped root folder for Dune (genres: Science Fiction, Adventure): /movies/scifi
+WARNING: Genre-mapped root folder /movies/scary not available in Radarr, falling back to default
+DEBUG: Using default root folder for Unknown: /movies/general
 ```
+
+See [Troubleshooting](Troubleshooting#enable-debug-logging) for every way to set the log level and which one wins.
 
 ### Statistics
 
