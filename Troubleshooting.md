@@ -542,7 +542,9 @@ Since v2.2.0 the first save copies the settings of `config.yaml` into the new `l
    rm /config/weekly_pages/2023*.json
    ```
 
-3. **Reduce logging:** set `BOXARR_LOG_LEVEL=WARNING` (or `LOG_LEVEL`, or `log_level` in `/config/local.yaml`; see [Enable Debug Logging](#enable-debug-logging)) and restart.
+3. **Large Radarr library:** the pages render from Boxarr's stored weeks first, and the Radarr status badges fill in once Boxarr has fetched your library from Radarr. On a large library that first fetch can take a few seconds. Boxarr keeps the library in memory for 2 minutes, so pages opened within that time are fast. To keep it longer, set `cache_ttl_seconds` under `radarr:` in `/config/local.yaml` (10-3600 seconds) or `RADARR_CACHE_TTL_SECONDS`, and restart. A longer time also means a change made in Radarr shows in Boxarr that much later.
+
+4. **Reduce logging:** set `BOXARR_LOG_LEVEL=WARNING` (or `LOG_LEVEL`, or `log_level` in `/config/local.yaml`; see [Enable Debug Logging](#enable-debug-logging)) and restart.
 
 ### High Memory Usage
 - Limit the number of concurrent dashboard tabs and/or lower page size.

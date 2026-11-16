@@ -267,6 +267,7 @@ boxarr:
 - **Purpose**: Automatically tag movies added by Boxarr in Radarr
 - **Label rules**: Single word, no spaces, max 20 characters
 - **Use Case**: Easily identify which movies were added by Boxarr in your Radarr library
+- **Cleaning up**: Boxarr never deletes films. To remove what it added, filter your Radarr movies by the tag and delete the ones you no longer want. A film that was already in Radarr is never tagged, so your own films are not touched. Many charting films are still only in cinemas, so remove by how long ago they were added rather than by when they left the chart
 
 ## Quality Upgrade Buttons
 
