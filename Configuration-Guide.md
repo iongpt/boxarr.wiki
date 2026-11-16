@@ -222,6 +222,20 @@ boxarr:
 - **Example**: Fetching a 2024 week skips movies released before 2023, whether it runs in 2024 or later
 - **Use Case**: Keep classics that return to cinemas from being added
 
+### Radarr Exclusions
+- **Field**: None on the setup page; settings file or environment only
+- **Setting**: `boxarr.features.auto_add_skip_radarr_exclusions` (env `BOXARR_FEATURES_AUTO_ADD_SKIP_RADARR_EXCLUSIONS`)
+- **Default**: Enabled (since v2.3.0)
+- **Purpose**: Auto-add skips a film on Radarr's exclusion list, such as one you deleted in Radarr with **Add exclusion** ticked, as Radarr's own import lists do
+- **Needs**: Radarr 5.9 or later, whose movie lookup reports the exclusion. With an older Radarr, auto-add works as before
+- **Details**: A skipped film uses no auto-add slot and is logged as "on Radarr's exclusion list". It stays on the weekly page as **Not in Radarr**, and **Add to Radarr** still adds it if you press it. A save from the setup page keeps the value you set
+- **Turn off**:
+```yaml
+boxarr:
+  features:
+    auto_add_skip_radarr_exclusions: false
+```
+
 ### Language Filter
 - **Field**: Checkbox to enable + mode selector + searchable language picker
 - **Setting**: `boxarr.features.auto_add_options.language_filter_enabled` / `language_filter_mode` / `language_whitelist` / `language_blacklist`

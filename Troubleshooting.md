@@ -204,6 +204,7 @@ If a single week's data file becomes truncated or corrupt (for example, an inter
    - **Language filter** might be excluding non-English movies (check **Enable Language Filter** under Auto-Add Missing Movies in Setup → Automation Settings). Whitelist mode is fail-closed and matches Radarr's own language names: if none of the whitelisted names exist in your Radarr's vocabulary, *every* auto-add is blocked and the log carries a `WARNING` naming the unmatchable entries.
    - **Minimum weekend gross** threshold may be above the movie's weekend take (a domestic-sized threshold filters out an entire small-market chart)
    - **Ignore list** — the movie may be ignored (check `GET /api/movies/ignore`)
+   - **Radarr exclusion list** — since v2.3.0 auto-add skips a film you excluded in Radarr (Radarr 5.9+; see [Radarr Exclusions](Configuration-Guide#radarr-exclusions)). Remove it from Radarr's exclusion list, or press **Add to Radarr** on the card
    - **IMDb ID mismatch** — when Box Office Mojo and TMDB disagree on the film's IMDb ID, auto-add skips it (since v2.2.0; see [Add to Radarr Refuses a Film](#add-to-radarr-refuses-a-film))
 
 3. **Review logs:**
