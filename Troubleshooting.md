@@ -32,7 +32,7 @@ All of these take effect since v2.1.2. If more than one is set, the order is `--
 ### Cannot Connect to Radarr
 
 #### Symptoms
-- **Test Connection** on the setup page leaves **Save Configuration** greyed out. The page does not show why; `POST /api/config/test` answers "Could not connect to Radarr. Check URL and API key."
+- **Test Connection** on the setup page shows "✗ Could not connect to Radarr. Check URL and API key." and leaves **Save Configuration** greyed out. Before v2.2.1 the page showed no text, only the greyed-out button
 - `Failed to connect to Radarr` (for example connection refused) or `Radarr API error` (for example a timeout) in `/config/logs/boxarr.log`
 
 #### Solutions
@@ -153,7 +153,7 @@ Title matching ignores case, punctuation and a leading article, and handles a ye
 
 #### Solutions
 
-1. **IMDb matching:** Boxarr first tries to match by IMDb ID (extracted from Box Office Mojo release pages). If the release page is unavailable or lacks an IMDb link, matching falls back to title-based strategies. A title match to a library film with a different IMDb ID is refused.
+1. **IMDb matching:** Boxarr first tries to match by IMDb ID (extracted from Box Office Mojo release pages). If the release page is unavailable or lacks an IMDb link, matching falls back to title-based strategies. A title match to a library film with a different IMDb ID is refused. Since v2.2.1, a chart film with an IMDb ID matches a library film without one only by its whole title ([details](Box-Office-Tracking#imdb-id-extraction)); press **Refresh Radarr Status** on the Overview page to link such a film by its TMDB ID.
 
 2. **Add to Radarr:** press it on the film's card and confirm. Boxarr picks the film by the card's TMDB ID, else the title search result with Box Office Mojo's IMDb ID (or the card's year); there is no search dialog. If Radarr already has that film, nothing is added and the stored weeks are linked to it.
 

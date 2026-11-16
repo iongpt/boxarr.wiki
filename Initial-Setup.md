@@ -20,7 +20,7 @@ In the **Radarr Connection** section:
 
 1. **Enter your Radarr URL** - Include protocol and port (e.g., `http://192.168.1.100:7878`). A fresh install prefills `http://localhost:7878`; inside a Docker container `localhost` is the Boxarr container itself, so use an address the container can reach, such as the host's IP or the Radarr container's name on a shared Docker network.
 2. **Paste your Radarr API Key** - 32-character key from Radarr settings
-3. **Click "Test Connection"** - A successful test shows the **Radarr Settings** section with the root folder and quality profile lists filled in, and enables **Save Configuration**. The page does not show the test's result as text: if Save stays greyed out, the test failed.
+3. **Click "Test Connection"** - A successful test shows the **Radarr Settings** section with the root folder and quality profile lists filled in, and enables **Save Configuration**. Under the button the page shows "✓ Connected successfully!", or "✗" and the reason the test failed, such as Radarr refusing the API key (since v2.2.1; earlier versions showed no text, only a greyed-out Save).
 
 ### 3. Configure Quality Settings
 

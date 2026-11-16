@@ -35,8 +35,8 @@ The first section establishes the connection to your Radarr instance.
 
 ### Test Connection Button
 - **Purpose**: Verify the Radarr connection and load Radarr's root folders and quality profiles
-- **Success**: The **Radarr Settings** section appears with the root folder and quality profile dropdowns filled in, and **Save Configuration** is enabled
-- **Failure**: **Save Configuration** is disabled. The test's error text is not shown on the page, so check the URL (protocol and port) and the API key
+- **Success**: "✓ Connected successfully!" appears under the button, the **Radarr Settings** section appears with the root folder and quality profile dropdowns filled in, and **Save Configuration** is enabled
+- **Failure**: "✗" and the reason appear under the button, such as Radarr's answer, an HTTP error or a network failure, and **Save Configuration** is disabled. Check the URL (protocol and port) and the API key. Before v2.2.1 the page showed no text
 - **New setup**: **Save Configuration** is disabled until a test succeeds
 - **Existing setup**: The test runs by itself when the page opens
 - **After editing the URL or the key**: **Save Configuration** is disabled and the **Radarr Settings** section is hidden until the next successful test

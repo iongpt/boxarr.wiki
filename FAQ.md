@@ -118,6 +118,7 @@ Common reasons:
 
 1. **Title differences** between Box Office Mojo and the titles in your Radarr library. The matcher already ignores case, punctuation and a leading article, and handles a year in brackets and Roman-numeral sequels, so it is a title that differs more, such as "F9: The Fast Saga" for a library's "Fast & Furious 9"
 2. **Different IMDb IDs**: when the chart film and a library film both have an IMDb ID and they differ, Boxarr does not match them by title
+3. **A library film without an IMDb ID under other words**: since v2.2.1, a chart film with an IMDb ID matches a library film without one only by its whole title, so "F1: The Movie" does not match an "F1" that Radarr lists without an IMDb ID. **Refresh Radarr Status** on the Overview page, or the refresh after the next scheduled update, links it by its TMDB ID
 
 > **Note:** Boxarr first tries to match by **IMDb ID** (extracted from Box Office Mojo release pages) for highest confidence, then falls back to title-based matching.
 
@@ -523,7 +524,7 @@ Yes:
 - **Ignore list**: `/config/ignored_movies.json`
 - **Logs**: `/config/logs/`
 
-These are the Docker paths. A manual install should set the `BOXARR_DATA_DIRECTORY` environment variable, for example `BOXARR_DATA_DIRECTORY=./config`. Without it, only the logs go to `./config/logs`: the bundled `config/default.yaml` sets the data directory to `/config`, so the settings, weekly data, run history and ignore list go to `/config`, and settings saved on the setup page are not read back on the next start.
+These are the Docker paths. A manual install should set the `BOXARR_DATA_DIRECTORY` environment variable, for example `BOXARR_DATA_DIRECTORY=./config`. Without it, only the logs go to `./config/logs`: the bundled `config/default.yaml` sets the data directory to `/config`, so the settings, weekly data, run history and ignore list go to `/config`. Since v2.2.1 the settings saved there are read back on the next start; earlier versions ignored them.
 
 ### Can I backup my data?
 

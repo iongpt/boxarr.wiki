@@ -125,7 +125,7 @@ mkdir -p config
 BOXARR_DATA_DIRECTORY="$PWD/config" python -m src.main
 ```
 
-Run it from the repository root (Boxarr loads its web assets from `src/web` relative to the working directory), and set `BOXARR_DATA_DIRECTORY`. Without it, the bundled `config/default.yaml` points the data directory at `/config`: the setup page saves `local.yaml` there (or fails if `/config` is not writable), Boxarr does not read it back, and only the logs stay in `./config/logs`.
+Run it from the repository root (Boxarr loads its web assets from `src/web` relative to the working directory), and set `BOXARR_DATA_DIRECTORY` to keep the settings and data in `./config`. Without it, the bundled `config/default.yaml` points the data directory at `/config`: the setup page saves `local.yaml` there (or fails if `/config` is not writable), and only the logs stay in `./config/logs`. Since v2.2.1 Boxarr reads that `/config/local.yaml` back on the next start; earlier versions ignored it, so every save was lost at the next start. After upgrading, an old `/config/local.yaml` from such a save applies again, with its Radarr URL, API key and auto-add setting: check the setup page.
 
 ### Running as a Service (Linux)
 
@@ -290,7 +290,7 @@ After installation, verify Boxarr is running correctly:
 | **Permission denied errors** | Make sure the mounted config directory is writable by the container (the image ignores PUID/PGID) |
 | **Cannot connect to UI** | Check firewall rules, ensure container is running |
 | **Module not found errors** | Install the dependencies with `pip install -r requirements-prod.txt` in the active venv, and start Boxarr from the repository root |
-| **Config not persisting** | Verify volume mount path is correct. Manual install: set `BOXARR_DATA_DIRECTORY`; without it Boxarr saves to `/config` |
+| **Config not persisting** | Verify volume mount path is correct. Manual install: set `BOXARR_DATA_DIRECTORY`; without it Boxarr saves to `/config`, which versions before v2.2.1 did not read back |
 
 ### Getting Help
 

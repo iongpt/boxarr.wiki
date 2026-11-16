@@ -146,6 +146,10 @@ When the chart film and a library film both have an IMDb ID and the IDs differ, 
 
 Since v2.2.0, the matcher skips only that conflicting library film and then tries a library film with the same whole title (exact, normalized, or without its leading article) whose IMDb ID does not differ. For example, the 2025 "Superman" that Radarr lists without an IMDb ID is matched even when the 1978 film is in your library too. Base titles, subtitles and fuzzy matching are not tried again, so "Avatar: Fire and Ash" is never matched to "Avatar: The Way of Water".
 
+Since v2.2.1, a chart film with an IMDb ID is matched only by that ID or by its whole title. A library film without an IMDb ID is matched only when it has the same words in the same order, ignoring a leading article, case, punctuation, accents, "&" against "and", and a hyphen against a space. So "Avatar: Fire and Ash" is not matched to an "Avatar" or "Avatar 4" that Radarr lists without an IMDb ID. The same film listed without an IMDb ID under other words, such as "F1" for "F1: The Movie", shows "Not in Radarr" until the status refresh links it by its TMDB ID: the refresh runs after every scheduled update and from **Refresh Radarr Status** on the Overview page. Chart films without an IMDb ID, such as weeks stored before v2.2.0, still use every title strategy.
+
+A subtitle starts at a colon, at a hyphen with spaces on both sides ("Spider-Man - No Way Home") or at two hyphens. A hyphen inside a word is part of the title (since v2.2.1): "Spider-Man" is no longer matched as "Spider", nor "X-Men" as "X". En and em dashes do not start a subtitle.
+
 ### Picking the Exact Film
 
 A title search can return several films with the same title, such as "Superman" (1978 and 2025). For a film that is not matched to your library, the weekly card (poster, year, TMDB ID), **Add to Radarr**, **Ignore**, auto-add and the metadata repair all pick the film by Box Office Mojo's IMDb ID (since v2.2.0):
