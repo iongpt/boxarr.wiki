@@ -438,10 +438,11 @@ Since v2.1.2, Boxarr refuses changes that a browser sends from another website, 
 
 ## 🔐 Security Notes
 
-Boxarr does not currently include built‑in authentication. To restrict access:
+Since v2.4.0 Boxarr can ask for a sign-in, or let a reverse proxy that signs people in (Authelia, Authentik) guard it. Sign-in is off until you turn it on in Settings → Security: see [Authentication](Authentication). To restrict access:
 
-1. **Use a reverse proxy** (nginx/Traefik/Caddy) to add Basic Auth or SSO.
+1. **Turn sign-in on** in Settings → Security, or by environment ([Authentication](Authentication#forms)).
 2. **Restrict network access** (bind to private interfaces, firewall rules).
+3. **Put a reverse proxy with HTTPS in front** ([Reverse Proxy Setup](Reverse-Proxy-Setup)).
 
 Firewall checks:
   ```bash
@@ -452,6 +453,121 @@ Firewall checks:
 ### SSL Certificate Errors
 - For internal connections to Radarr, prefer HTTP or a trusted HTTPS certificate.
 - If you must trust a private CA, install it into the container’s trust store (advanced; base image dependent) or terminate TLS at your reverse proxy with a trusted cert.
+
+## 🔑 Sign-in Issues
+
+These apply since v2.4.0, while sign-in is on. See [Authentication](Authentication) for how sign-in works.
+
+### Locked Out or Forgot the Password
+
+There are three ways back in, each described in [Authentication → Recovery](Authentication#recovery). Each one signs everyone out.
+
+1. **Forms:** set `BOXARR_AUTH_PASSWORD_FILE` (or `BOXARR_AUTH_PASSWORD`) to a new password and restart Boxarr. If the old password was set in Settings → Security, the API key, the widget token, the trusted proxies and every other setting saved there are cleared too, and the log says `Sign in as <username>`.
+2. **Reset:** run `docker exec boxarr python -m src.main --auth-reset` (manual install: `python -m src.main --auth-reset`) and restart Boxarr. Sign-in is then off (unless `BOXARR_AUTH_METHOD` sets it), and the username, password, API key, widget token and settings are cleared.
+3. **Turn it off for now:** set `BOXARR_AUTH_METHOD=none` and restart. Sign-in stays off while it is set. Save a new username and password in Settings → Security, remove the variable and restart.
+
+After 1 or 3, create a new API key in Settings → Security if you use one. After 2, turning sign-in on again makes one; if `BOXARR_AUTH_METHOD` kept sign-in on, create one.
+
+### "Boxarr is locked" (503)
+
+**Symptoms:**
+- Every page shows **Boxarr is locked** with a list of problems.
+- The API answers 503 with `X-Boxarr-Auth: locked` and a `problems` list.
+- Only `/api/health` and the static files answer. The Docker healthcheck still reports healthy, because `/api/health` answers.
+
+The sign-in settings are invalid, and Boxarr refuses to guess. The log names the problem (a variable, a file or a key, never a value), then:
+
+```
+Authentication is locked: only /api/health and static files answer. Fix the problem above, or set BOXARR_AUTH_METHOD=none and restart.
+```
+
+An invalid `BOXARR_AUTH_*` variable locks Boxarr even if sign-in was never set up. Common problems:
+
+| Message | Fix |
+|---------|-----|
+| `BOXARR_AUTH_METHOD has an unknown value (use forms, external, none)`, or the same for another variable | Correct the value, or remove the variable |
+| `BOXARR_AUTH_SESSION_HOURS must be a whole number from 1 to 168` (or `REMEMBER_DAYS`, 0 to 90) | Correct the value |
+| `Set only one of BOXARR_AUTH_PASSWORD_FILE, BOXARR_AUTH_PASSWORD, BOXARR_AUTH_PASSWORD_HASH (...)` | Keep one of them |
+| `BOXARR_AUTH_PASSWORD_FILE names a file that cannot be read` | Check the path and the mount. A Compose secret is at `/run/secrets/<name>` |
+| `BOXARR_AUTH_PASSWORD_FILE: The password must be at least 12 characters.` | Use a longer password |
+| `BOXARR_AUTH_PASSWORD_HASH is not a valid password hash: ...` | Paste the whole line that `--hash-password` printed |
+| `BOXARR_AUTH_API_KEY must be 32 to 1024 printable ASCII characters without spaces` | Use a longer key, without spaces |
+| `BOXARR_AUTH_WIDGET_TOKEN must be bxw_ followed by 16 to 128 letters, digits, - or _` | Correct the token, or remove the variable and let Boxarr make one |
+| `BOXARR_AUTH_TRUSTED_PROXIES: entry 2 is not an IP address or network` | Correct that entry |
+| `BOXARR_AUTH_TRUSTED_PROXIES: entry 1 has a zone (%), which no proxy needs` | Remove the zone (`%eth0`) from that entry. In `auth.json` the same entry makes the file invalid (row below) |
+| `the password from BOXARR_AUTH_PASSWORD_FILE replaces the one set in Settings → Security, so /config/auth.json must start over, but it could not be written (PermissionError): make its directory writable and restart Boxarr` | Make the directory that holds `auth.json` writable for Boxarr and restart. `auth.json` then [starts over](Authentication#passwords-from-the-environment) |
+| `BOXARR_AUTH_USERNAME, BOXARR_AUTH_PASSWORD_FILE set, but BOXARR_AUTH_METHOD is not: set BOXARR_AUTH_METHOD=forms (or none)` | Add `BOXARR_AUTH_METHOD=forms` |
+| `forms needs a username: ...` or `forms needs a password: ...` | Set `BOXARR_AUTH_USERNAME` or `BOXARR_AUTH_PASSWORD_FILE`. Or set `BOXARR_AUTH_METHOD=none`, restart and set them in Settings → Security |
+| `BOXARR_AUTH_METHOD=external needs BOXARR_AUTH_TRUSTED_PROXIES: set it to your reverse proxy's address and restart Boxarr (FORWARDED_ALLOW_IPS does not count), ...` | Set `BOXARR_AUTH_TRUSTED_PROXIES` to the proxy's address |
+| `...names no address Boxarr will trust (never *, /0 or a network broader than /8 or /16)...` | List the proxy's own address |
+| `/config/auth.json says method external, which needs BOXARR_AUTH_TRUSTED_PROXIES: ...` | Set `BOXARR_AUTH_TRUSTED_PROXIES`, or run `--auth-reset` |
+| `/config/auth.json is not valid JSON; it was copied to /config/auth.json.broken`, or `is not valid: ...`, `cannot be read`, `is a link whose target is missing` | Run `--auth-reset`, or put back a good `auth.json` from a backup |
+| `Boxarr could not read its authentication settings; the log names the error` | Read the ERROR logged before it |
+
+To get in before you fix it, set `BOXARR_AUTH_METHOD=none` and restart: it turns sign-in off and overrides a broken `auth.json` and invalid variables. For a problem in `auth.json`, you can also run `docker exec boxarr python -m src.main --auth-reset` and restart.
+
+### "Open Boxarr through your proxy" (403)
+
+Under External, a request whose connection does not come from a trusted proxy gets this page, or a 403 JSON answer with `X-Boxarr-Auth: proxy-required`. The page names the address the request came from, and the log says:
+
+```
+Refused a request from 172.17.0.1: external sign-in lets in only connections from the trusted proxies (BOXARR_AUTH_TRUSTED_PROXIES)
+```
+
+- Open Boxarr at the address your proxy serves, not at its own port.
+- If the named address is your proxy (its container may have a new address), add it to `BOXARR_AUTH_TRUSTED_PROXIES` and restart Boxarr. List every proxy there: the variable replaces the list saved in Settings.
+- If the named address is the Docker gateway, the request came through Boxarr's published port, not through the proxy. Do not trust the gateway: it would let everyone in ([why](Authentication#before-you-use-external)).
+- A script can send the API key in the `X-Api-Key` header instead.
+
+### Signed In, but the Sign-in Does Not Stick
+
+After a correct password, the login page checks that the sign-in cookie came back before it moves on. Settings → Security does the same after you turn sign-in on. When the cookie did not come back, the page says why:
+
+| Message | Cause | Fix |
+|---------|-------|-----|
+| `...the browser dropped the sign-in cookie: it is marked Secure and this page is plain http...` | **Secure cookie** is **Always** (or `BOXARR_AUTH_COOKIE_SECURE=always`) and Boxarr is opened over http | Open Boxarr over https, or set it to `auto` |
+| `...the browser blocked the sign-in cookie in this frame...` | Boxarr runs inside a dashboard on another site (Organizr, Homarr) | Open Boxarr in its own tab, or serve both from the same site |
+| `...the sign-in cookie is for /boxarr/ and this page is at ...` | The proxy changes the URL base | Set `BOXARR_URL_BASE` to the path the browser sees, and have the proxy pass that path through unchanged |
+| `...the browser did not send the sign-in cookie back...` | Cookies are blocked for the site, or the proxy rewrote the cookie's Path (nginx `proxy_cookie_path`) | Allow cookies for the site, and have the proxy pass the cookie unchanged |
+
+Other cases:
+
+- **Signed out after a while:** a sign-in without **Keep me signed in** ends after 12 hours without use and when the browser closes. See [Sessions and cookies](Authentication#sessions-and-cookies). The page then shows **Your session has expired. Sign in again**.
+- **Behind an https proxy, the cookie is not marked Secure:** with `auto`, Boxarr trusts the proxy's `X-Forwarded-Proto` only when the proxy is in `BOXARR_AUTH_TRUSTED_PROXIES`. Sign-in still works.
+
+### API Calls Return 401
+
+While sign-in is on, every API call needs the API key, sent in a header, or a signed-in browser. The `X-Boxarr-Auth` header of the 401 says why:
+
+- `login-required`, `Authentication required. Sign in again.`: no key was sent. Add `-H "X-Api-Key: <your key>"`.
+- `Authentication required. An API key in the URL is ignored: send it in the X-Api-Key header.`: move the key from `?apikey=` to the header.
+- `invalid-key`, `Invalid API key.`: the key is wrong, revoked or regenerated. Create a new one in Settings → Security and update Homepage, Home Assistant and your scripts. A wrong key is refused even when the browser is signed in. The log says `Invalid API key from <address>`.
+- `Authorization: Bearer` counts only for a key that starts with `bxk_`. Send a key set by `BOXARR_AUTH_API_KEY` without that prefix in `X-Api-Key`.
+
+Related answers:
+
+- **403 `API keys cannot manage authentication.`**: the `/api/auth/...` routes need a signed-in browser.
+- **A widget answers 401** with `X-Boxarr-Auth: invalid-token` or `login-required`: the widgets need their token. Copy the current embed URL from Settings → Security → **Widgets**.
+- **`/api/health` answers only `{"status": "healthy"}`**: expected without a key while sign-in is on. Send the API key to get `version` and `radarr_connected`.
+
+### "Too many attempts" (429)
+
+After 5 wrong passwords for one username from one address within 15 minutes, Boxarr makes each further attempt wait, from 1 up to 30 seconds. The message says how long. There is no lockout, and a restart clears the counts.
+
+If the log says `All failed sign-ins come from 172.18.0.2. If that is your reverse proxy, add it to BOXARR_AUTH_TRUSTED_PROXIES.`, every browser looks like the proxy's address, so they share one count. Add the proxy to `BOXARR_AUTH_TRUSTED_PROXIES`.
+
+### Sign-in Variables Are Ignored
+
+The banner says **Sign-in is off.** and names `BOXARR_AUTH_*` variables that are set but ignored, because `auth.json` says method `none`. That happens after **Keep it open**, after sign-in was turned off, and after `--auth-reset`. The log says `Authentication is off: auth.json says method none, so ... ignored`.
+
+- Set `BOXARR_AUTH_METHOD=forms` and restart, or
+- turn sign-in on in Settings → Security. It asks for the password from the variable.
+
+When `auth.json` says External (chosen in Settings) and `BOXARR_AUTH_METHOD` is not set, `BOXARR_AUTH_USERNAME` and the password variables do not turn on the login page either. When something set in Settings still applies, the log warns `auth.json, set in Settings → Security, keeps sign-in external, so ...`. A password variable still confirms changes in Settings → Security. Set `BOXARR_AUTH_METHOD=forms` and restart to use the login page. A new password from the environment then replaces the one set in Settings, and `auth.json` [starts over](Authentication#passwords-from-the-environment). Settings → Security cannot make this switch while a password variable is set: choosing **On** answers `BOXARR_AUTH_PASSWORD_FILE is set: to use Boxarr's own sign-in with it, set BOXARR_AUTH_METHOD=forms and restart Boxarr.`
+
+### A Sign-in You Did Not Set Up
+
+While sign-in is off, after an upgrade or after **Keep it open**, anyone who can reach Boxarr can turn it on with their own password. If Boxarr asks for a password you never set, if Settings → Security shows an API key or trusted proxies you did not make, or if the log warns `BOXARR_AUTH_METHOD=external, and auth.json still holds a sign-in set up in Settings → Security` or `auth.json, set in Settings → Security, keeps sign-in external`, run `--auth-reset`, restart and set sign-in up again. The two warnings say what to keep: see [External over a sign-in set up in Settings](Authentication#external-over-a-sign-in-set-up-in-settings). See [If someone else reached Boxarr first](Authentication#if-someone-else-reached-boxarr-first).
 
 ## 📝 Configuration Issues
 

@@ -6,8 +6,8 @@ Boxarr exposes a REST API used by the Web UI and for integrations. Endpoints ret
 
 - Base URL (default): `http://your-server:8888`
 - API prefix: all endpoints are under `/api/...`
-- Auth: none (as of now)
-- Interactive docs (Swagger): `http://your-server:8888/api/docs`
+- Auth: optional sign-in (since v2.4.0), off until you turn it on. While it is on, send the API key in the `X-Api-Key` header. See [Authentication](#authentication) below
+- Interactive docs (Swagger): `http://your-server:8888/api/docs`. While sign-in is on, open it in a signed-in browser (an API key does not open it). The `/api/auth/...` routes are not listed there
 
 Note on reverse proxy and URL base:
 - If you set `BOXARR_URL_BASE=boxarr` (or configure a base path), all paths are automatically prefixed. For example, the health endpoint becomes `/boxarr/api/health` and docs `/boxarr/api/docs`.
@@ -22,6 +22,38 @@ Since v2.1.2, Boxarr refuses changes that a browser sends from another website:
 - A browser-based client on another origin would have to send `X-Boxarr-Request: 1`, but it cannot: a custom header needs a CORS preflight, and Boxarr answers none. Call the API from a script or a server instead.
 - The interactive docs at `/api/docs` add the header themselves, so "Try it out" works.
 - Only `GET /api/widget` and `GET /api/widget/json` can be read from other origins (see [Widget](#widget-embeddable)).
+
+### Authentication
+
+Since v2.4.0 Boxarr can ask for a sign-in ([Authentication](Authentication)). While sign-in is off, the default after an upgrade, no endpoint needs a credential, as before.
+
+While sign-in is on, a request gets in with one of these:
+
+- **The API key**, in a header: `X-Api-Key: bxk_EXAMPLE...`, or `Authorization: Bearer bxk_EXAMPLE...`. A key in the URL (`?apikey=`, `?api_key=`) is ignored. A key opens API requests and the widgets, and never `/api/auth/...`.
+- **A session cookie**, from a browser signed in at `/login` (Forms).
+- **The trusted proxy** (External): a request whose connection comes from a trusted proxy.
+
+These answer without signing in:
+
+- `GET /api/health`, in every state, a locked Boxarr included. A caller that is not signed in gets only `{"status": "healthy"}`.
+- The static files.
+- `GET /login`, `POST /api/auth/login` and `POST /api/auth/logout`, under Forms.
+- `GET /api/widget` and `GET /api/widget/json`, while the widgets are public (the default).
+
+An API request is a GET or HEAD on `/api/...` or `/openapi.json`, or a request with any other method. Every other GET is a page, `/api/docs` and `/api/redoc` included, and the two widgets are their own case. Refusals:
+
+| Situation | Status | `X-Boxarr-Auth` | Answer |
+|-----------|--------|-----------------|--------|
+| API request with no credential (Forms) | 401 | `login-required` | `{"success": false, "message": "Authentication required. Sign in again.", "detail": "...", "login_url": "/login"}` |
+| API key in the URL instead of a header | 401 | `login-required` | `"message": "Authentication required. An API key in the URL is ignored: send it in the X-Api-Key header."` |
+| Wrong API key, even next to a session | 401 | `invalid-key` | `"message": "Invalid API key."` |
+| A page with no session (Forms) | 302 | | `Location: /login?next=<path and query>` |
+| A widget in token mode without its token | 401 | `login-required` or `invalid-token` | The widget's own format (HTML or JSON) |
+| An API key on `/api/auth/...` | 403 | | `"message": "API keys cannot manage authentication."` |
+| Not through a trusted proxy (External) | 403 | `proxy-required` | JSON for the API, a page for a browser |
+| Invalid sign-in settings (locked) | 503 | `locked` | `{"success": false, "message": "Boxarr is locked: ...", "problems": [...]}` |
+
+Every 401 sends `WWW-Authenticate: Bearer realm="Boxarr"`, never Basic, so a browser shows no password prompt. Under External the 401 has no `login_url`.
 
 ---
 
@@ -42,6 +74,8 @@ Response:
 }
 ```
 `radarr_connected` is a cached value (since v2.1.2). A background check asks Radarr, and its answer is reused for 30 seconds, so the value can be up to about 30 seconds old and reads `false` until the first check answers. In exchange, this endpoint answers at once even while Radarr hangs, which keeps the Docker healthcheck healthy.
+
+Since v2.4.0, while sign-in is on, a caller without a session or the API key (or, under External, not through the trusted proxy) gets only `{"status": "healthy"}`. It needs no credential and answers in every state, a locked Boxarr included.
 
 ---
 
@@ -308,6 +342,15 @@ Widget JSON:
 - `region_tag` (since v2.2.0): only in weeks with several regions, as on the weekly page's rank badges (`DOM` for US & Canada). The HTML widget prints it after the title.
 
 These two routes send `Access-Control-Allow-Origin: *`, so another dashboard can embed them. Since v2.1.2 no other route sends a CORS header.
+
+Since v2.4.0 the widgets can be switched to need a token while sign-in is on (Settings → Security → **Chart widgets**, or `BOXARR_AUTH_WIDGETS=token`). They then answer a request that carries the token, a session or the API key:
+
+```http
+GET /api/widget?token=bxw_EXAMPLE...
+GET /api/widget/json?token=bxw_EXAMPLE...
+```
+
+A missing or wrong token gets a 401 in the route's own format, still with `Access-Control-Allow-Origin: *`, never a redirect. Copy the embed URLs from Settings → Security → **Widgets**. See [Authentication](Authentication#widgets).
 
 ---
 
@@ -611,6 +654,231 @@ Since v2.2.0, for entries that store Box Office Mojo's IMDb ID (weeks built by v
 
 ---
 
+## Sign-in and Security
+
+Since v2.4.0. These routes serve the login page and Settings → Security. See [Authentication](Authentication) for what each setting does.
+
+Shared rules:
+
+- Bodies are JSON. Nothing that was sent is echoed back, and every answer has `Cache-Control: no-store`.
+- They are not listed in the interactive docs.
+- An API key never opens them: 403 `API keys cannot manage authentication.`
+- Under Forms, every route but login and logout needs a signed-in browser. Under External, the request must come through a trusted proxy. While sign-in is off, anyone who can reach Boxarr can call them.
+- While sign-in is on, a change needs `current_password` (under External, only once a password is set). A wrong one answers 403 `The current password is not correct.`, and counts toward the sign-in throttle.
+- A refusal is `{"success": false, "message": "...", "field": "..."}`. `field` names the setting at fault, when there is one. A 429 adds `retry_after` and a `Retry-After` header.
+
+### Sign In
+```http
+POST /api/auth/login
+```
+Request:
+```json
+{ "username": "owner", "password": "not-a-real-password", "remember": true, "next": "/overview" }
+```
+- `remember`: "Keep me signed in". Optional, `false` when left out (the login page ticks it by default).
+- `next`: where to go afterwards. Optional, `/` by default. A target outside Boxarr becomes `/`.
+- At most 4 KiB.
+
+Response (200, with the session cookie in `Set-Cookie`):
+```json
+{ "success": true, "redirect": "/overview", "cookie": { "path": "/", "secure": false } }
+```
+`redirect` and `cookie.path` include the URL base. Refusals:
+
+| Status | Message |
+|--------|---------|
+| 400 | `Send the username and password as a JSON object.` |
+| 401 | `Invalid username or password` |
+| 409 | `Sign-in is not enabled: authentication is off.`, or under External `Your reverse proxy signs people in (External): Boxarr has no sign-in of its own.` |
+| 429 | `Too many attempts, try again in N s`, or `Boxarr is busy checking other sign-ins. Try again in a moment.` |
+
+### Sign Out
+```http
+POST /api/auth/logout
+```
+No body, and no session needed. Ends this browser's session, if it has one, and expires its cookie. Answers 200: `{"success": true, "redirect": "/login"}` under Forms, `{"success": true, "redirect": "/"}` while sign-in is off or, through the trusted proxy, under External.
+
+### Session Check
+```http
+GET /api/auth/session
+```
+Response:
+```json
+{ "authenticated": true, "method": "forms", "username": "owner" }
+```
+Without a session: `{"authenticated": false, "method": "unset"}`. `method` is `unset` (no choice saved yet), `none`, `forms` or `external`. Under Forms, a request without a session gets the 401 instead.
+
+### Security Status
+```http
+GET /api/auth/status
+GET /api/auth/settings
+```
+Both answer the same: what Settings → Security shows. Never a password hash, a key or a session token. Shortened example, Forms, signed in:
+```json
+{
+  "method": "forms",
+  "in_effect": true,
+  "principal": "session",
+  "signed_in_as": "owner",
+  "stored_method": "forms",
+  "auth_file": "/config/auth.json",
+  "banner": null,
+  "keep_open_allowed": false,
+  "needs_current_password": true,
+  "settings": {
+    "method": { "value": "forms", "variable": null, "locked": false },
+    "username": { "value": "owner", "source": "file", "variable": null },
+    "password": { "set": true, "variable": null },
+    "trusted_proxies": { "value": [], "source": "default", "variable": null },
+    "cookie_secure": { "value": "auto", "source": "file", "variable": null },
+    "session_hours": { "value": 24, "source": "file", "variable": null },
+    "remember_days": { "value": 90, "source": "file", "variable": null },
+    "widgets": { "value": "public", "source": "file", "variable": null }
+  },
+  "api_key": { "set": true, "source": "file", "variable": null, "hint": "AbCd", "created": "2026-11-17T09:00:00Z" },
+  "sessions": 1,
+  "limits": { "password_min_chars": 12, "session_hours": [1, 168], "remember_days": [0, 90] },
+  "request": {
+    "peer": "172.20.0.5",
+    "peer_trusted": true,
+    "client": "192.168.1.20",
+    "scheme": "https",
+    "proxy": "172.20.0.5",
+    "forwarded_headers": ["X-Forwarded-For", "X-Forwarded-Proto"],
+    "summary": "This request: from 192.168.1.20 via trusted proxy 172.20.0.5 (https).",
+    "warning": null
+  },
+  "external": { "request_trusted": true, "note": "..." },
+  "widget_embed": { "mode": "public", "token_set": false, "token_variable": null, "paths": { "html": "/api/widget", "json": "/api/widget/json" } }
+}
+```
+- `method`: `unset`, `none`, `forms` or `external`. `principal` is how this request got in: `open` (sign-in off), `session` or `proxy`.
+- `source` is `env` (set by the named `variable`, read-only), `file` (`auth.json`) or `default`.
+- `sessions`: the active sign-ins, under Forms only.
+- `request`: where this request came from, as sign-in sees it. `warning` says when an untrusted address sends `X-Forwarded-For` or `X-Forwarded-Proto`, and names it.
+- `external` and `widget_embed` appear only while sign-in is on. `widget_embed.paths` holds the embed URLs, with the widget token in token mode, for a signed-in browser or a request through the trusted proxy.
+
+### Save Security Settings
+```http
+POST /api/auth/settings
+```
+Every field is optional. At most 16 KiB; an unknown field is refused.
+
+| Field | Value |
+|-------|-------|
+| `method` | `forms`, `external` or `none` |
+| `username` | 1 to 64 characters |
+| `new_password`, `confirm_password` | The new password twice: at least 12 characters, not the username |
+| `current_password` | Needed while sign-in is on (under External, once a password is set) |
+| `widgets` | `public` or `token` |
+| `trusted_proxies` | A list of addresses or networks, or one string separated by commas or spaces. At most 32. An entry with an IPv6 zone (`fe80::1%eth0`) is refused: `Trusted proxies: entry 1 has a zone (%), which no proxy needs.` |
+| `cookie_secure` | `auto`, `always` or `never` |
+| `session_hours` | 1 to 168 |
+| `remember_days` | 0 to 90 |
+
+What a save does depends on the state:
+
+- **Sign-in off, `method: "forms"` with a username and a new password:** turns sign-in on. `auth.json` starts over, an API key is made (unless a variable sets one), and this browser is signed in. The other fields may come along.
+- **Sign-in off, anything else:** only `method: "none"` can be saved. `external`, `trusted_proxies`, `cookie_secure`, `session_hours`, `remember_days` and `widgets` are refused.
+- **Sign-in on:** a new username or password signs every other browser out, and this one gets a new cookie. Under External no one is signed out, and the message is `Saved. Settings → Security asks for the new password from now on.` for a new password, `Security settings saved.` for a new username alone. `method: "none"` turns sign-in off, clears the username, password, API key, widget token and settings, and ends every session. A switch to `external` needs trusted proxies, and is refused unless this request came through one of them.
+- **Under `BOXARR_AUTH_METHOD=none`:** `forms` or `none`, a username and a password are saved without `current_password`, and apply once the variable is removed. New credentials start `auth.json` over, and no API key is made.
+- A field that a `BOXARR_AUTH_*` variable sets is refused: `The username is set by BOXARR_AUTH_USERNAME: change it there and restart Boxarr.`
+- A switch from External to `forms` while a password variable is set without `BOXARR_AUTH_METHOD` is refused (400, field `method`): `BOXARR_AUTH_PASSWORD_FILE is set: to use Boxarr's own sign-in with it, set BOXARR_AUTH_METHOD=forms and restart Boxarr.` The message names the variable that is set.
+
+Response (200), turning sign-in on:
+```json
+{
+  "success": true,
+  "method": "forms",
+  "message": "Sign-in is on, and this browser is signed in.",
+  "warnings": [],
+  "signed_in": true,
+  "cookie": { "path": "/", "secure": false },
+  "api_key": "bxk_EXAMPLE...",
+  "api_key_hint": "AbCd",
+  "api_key_note": "Copy it now: it will not be shown again. Send it in the X-Api-Key header, and update it wherever Boxarr's API key is used: Homepage, Home Assistant, scripts."
+}
+```
+`cookie` is there only when `signed_in` is true, and the `api_key` fields only when a key was made. `warnings` lists broad trusted-proxy networks. Refusals:
+
+| Status | When |
+|--------|------|
+| 400 | A field is invalid or set by a variable, a switch to `forms` is made while a password variable is set without `BOXARR_AUTH_METHOD`, the current password is missing (`Enter your current password.`), the save would shut this browser out (External from an untrusted address, or a Secure cookie on **Always** from a page on plain http), or it would lock Boxarr (`That would lock Boxarr: ...`) |
+| 403 | A wrong current password, or no session (`Sign in to change the security settings.`), or under External not through the proxy |
+| 409 | `The security settings changed while this was being saved. Reload the page and try again.` |
+| 413 | `The request is too large.` |
+| 429 | Too many wrong passwords, or busy |
+| 500 | `auth.json` could not be written: nothing was changed |
+
+### API Key
+```http
+POST /api/auth/api-key       # create, or replace the key
+DELETE /api/auth/api-key     # revoke it
+```
+Request (while sign-in is on):
+```json
+{ "current_password": "not-a-real-password" }
+```
+Response to POST (200). The key is in this answer only:
+```json
+{
+  "success": true,
+  "message": "API key created.",
+  "api_key": "bxk_EXAMPLE...",
+  "api_key_hint": "AbCd",
+  "api_key_created": "2026-11-17T09:00:00Z",
+  "api_key_note": "Copy it now: it will not be shown again. ..."
+}
+```
+When a key existed, the message is `A new API key replaces the old one, which no longer works.` DELETE answers `{"success": true, "message": "API key revoked. Anything that still sends it is refused."}`, or `"There is no API key."`.
+
+Refusals: 409 `Sign-in is off. Turn it on in Settings → Security first.`; 400 `The API key is set by BOXARR_AUTH_API_KEY: change it there and restart Boxarr.` (or `_FILE`); 400 `Send only the current password.`; 403 for a wrong password.
+
+### Widget Token
+```http
+POST /api/auth/widget-token
+```
+Makes the widget token, or a new one: the old one stops working at once. Request: `{"current_password": "..."}`. Response (200):
+```json
+{
+  "success": true,
+  "message": "Widget token created.",
+  "embed": {
+    "html": "/api/widget?token=bxw_EXAMPLE...",
+    "json": "/api/widget/json?token=bxw_EXAMPLE..."
+  }
+}
+```
+The embed paths include the URL base. Refusals: 409 `Sign-in is off. Turn it on in Settings → Security first.`; 409 `The widgets are public, so they need no token. Switch them to token first.`; 400 when `BOXARR_AUTH_WIDGET_TOKEN` sets it.
+
+### Sign Out Everywhere
+```http
+POST /api/auth/sessions/revoke-all
+```
+Forms only. Request: `{"current_password": "..."}`. Ends every session; the caller gets a new one. Response (200, with a new cookie):
+```json
+{
+  "success": true,
+  "message": "Every other browser and device was signed out.",
+  "signed_out": 2,
+  "signed_in": true,
+  "cookie": { "path": "/", "secure": false }
+}
+```
+Under External it answers 409 (`... Boxarr keeps no sign-ins of its own to end. Sign out in your proxy instead.`), and while sign-in is off 409 `Sign-in is off. ...`.
+
+### Keep It Open
+```http
+POST /api/auth/keep-open
+```
+The banner's **Keep it open**. No body. Saves `method: none` while no choice has been saved yet. Response (200):
+```json
+{ "success": true, "method": "none", "message": "Boxarr stays open. You can turn sign-in on at any time in Settings → Security." }
+```
+Once a choice is saved: 409 `A choice is already saved. Change it in Settings → Security instead.`
+
+---
+
 ## Examples
 
 ```bash
@@ -627,6 +895,9 @@ curl -X POST http://localhost:8888/api/scheduler/trigger | jq .
 curl -X POST http://localhost:8888/api/config/test \
   -H "Content-Type: application/json" \
   -d '{"url":"http://radarr:7878","api_key":"YOUR_KEY"}' | jq .
+
+# While sign-in is on (v2.4.0+), send Boxarr's API key with every call
+curl -H "X-Api-Key: bxk_EXAMPLE..." http://localhost:8888/api/boxoffice/current | jq .
 ```
 
 ---

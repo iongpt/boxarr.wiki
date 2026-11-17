@@ -32,6 +32,7 @@ Boxarr is your automated bridge between the box office and your media library. I
 
 ### Configuration
 - **[⚙️ Configuration Guide](Configuration-Guide)** - All settings explained
+- **[🔐 Authentication](Authentication)** - Optional sign-in, API key and widget token
 - **[📅 Scheduler Settings](Configuration-Guide#automation-settings)** - Automation configuration
 - **[🎬 Quality Profiles](Configuration-Guide#quality-settings)** - Managing video quality
 - **[🔍 Advanced Filters](Configuration-Guide#filter-settings)** - Fine-tune what gets added
@@ -92,6 +93,7 @@ Boxarr is your automated bridge between the box office and your media library. I
 | **🔗 IMDb Matching** | High-confidence matching via IMDb IDs from Box Office Mojo |
 | **🏷️ Auto-Tagging** | Automatically tag Boxarr-added movies in Radarr |
 | **🔌 REST API** | Full API for integration and automation |
+| **🔐 Optional Sign-in** | A login page, or your reverse proxy's sign-in, plus an API key for scripts (since v2.4.0) |
 
 ## 📋 Prerequisites
 

@@ -443,6 +443,7 @@ Boxarr reads **one** settings file, the first of these it finds. The first two a
 - **After that**: `config.yaml` is no longer read. Boxarr logs a warning while both files exist ("/config/config.yaml is not read: /config/local.yaml, which the setup page saves to, takes its place. Make changes in /config/local.yaml."). Edit `local.yaml` from then on.
 - **Existing installs**: An install that already had a `local.yaml` before v2.2.0 is not changed. Copy any setting still missing from `config.yaml` into `local.yaml`.
 - **Environment variables** override both files.
+- **Sign-in** (since v2.4.0) is never read from these files: it lives in `auth.json` and the `BOXARR_AUTH_*` variables (see [Security](#security)).
 
 ### Best Practices
 1. Test connection before saving
@@ -470,6 +471,31 @@ Boxarr reads **one** settings file, the first of these it finds. The first two a
 - Shown once Radarr is configured, beside **Save Configuration**
 - Opens `/`, which shows the Overview page
 - Leaves without saving; there is no unsaved-changes warning
+
+## Security
+
+**New in v2.4.0.** The **Security** section, below the settings form, turns sign-in on or off. It has its own **Save security settings** button; **Save Configuration** does not save it. Sign-in is off after an upgrade until you turn it on. The full reference is [Authentication](Authentication).
+
+- **Sign-in**: **On** (a username and password on Boxarr's login page), **External** (your reverse proxy signs people in; offered once sign-in is on) or **Off**
+- **Chart widgets**: **Public** (the default) or **Token**
+- **Reverse proxy, cookie and session length** (closed by default): **Trusted proxies**, **Secure cookie** (`auto`, `always`, `never`), **Sign-in lasts (hours)** (24 by default) and **Keep me signed in (days)** (90 by default)
+- **Current password**: needed for every change while sign-in is on (under External, once a password is set)
+- **API key**, **Widgets** and **Sessions**: shown while sign-in is on
+
+Sign-in settings are saved to `auth.json` in the data directory (`/config/auth.json` in Docker), never to `local.yaml`. Environment variables override them, and a field that one sets is read-only (`🔒 Set by <variable>`):
+
+| Variable | Setting |
+|----------|---------|
+| `BOXARR_AUTH_METHOD` | Sign-in: `forms`, `external` or `none` |
+| `BOXARR_AUTH_USERNAME` | Username |
+| `BOXARR_AUTH_PASSWORD_FILE`, `BOXARR_AUTH_PASSWORD`, `BOXARR_AUTH_PASSWORD_HASH` | Password (one of them) |
+| `BOXARR_AUTH_API_KEY_FILE`, `BOXARR_AUTH_API_KEY` | API key (one of them) |
+| `BOXARR_AUTH_WIDGETS`, `BOXARR_AUTH_WIDGET_TOKEN` | Chart widgets, and their token |
+| `BOXARR_AUTH_TRUSTED_PROXIES` | Trusted proxies |
+| `BOXARR_AUTH_COOKIE_SECURE` | Secure cookie |
+| `BOXARR_AUTH_SESSION_HOURS`, `BOXARR_AUTH_REMEMBER_DAYS` | Sign-in lasts, Keep me signed in |
+
+Defaults, limits and what an invalid value does: [Environment variables](Authentication#environment-variables).
 
 ## Tips for Configuration
 

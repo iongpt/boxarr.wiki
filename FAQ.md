@@ -328,15 +328,21 @@ docker start boxarr
 
 ## 🔒 Security Questions
 
+### Does Boxarr have a login?
+
+Yes, since v2.4.0, and it is optional. After an upgrade and on a new install, sign-in is **off**, and a banner offers **Set up login** or **Keep it open**. You can turn it on at any time in Settings → Security, or with `BOXARR_AUTH_*` environment variables.
+
+There are two ways to sign in: Boxarr's own login page (Forms), or a reverse proxy that signs people in, such as Authelia or Authentik (External). Scripts and dashboards use an API key. See [Authentication](Authentication).
+
 ### Is Boxarr designed for internet exposure?
 
-**No.** Boxarr is designed for local network use only:
-- **No built-in authentication** - Anyone with access can modify settings
-- **No user management** - Single-user design
-- **No encryption** - HTTP only, no HTTPS support
-- **Full control access** - Can trigger downloads and modify Radarr
+**Not directly.** Boxarr is built for a home network:
+- **Sign-in is optional** - Off until you turn it on. While it is off, anyone who can reach Boxarr can change settings
+- **One user** - One username and password, no user management
+- **No HTTPS of its own** - Boxarr serves plain HTTP; put a reverse proxy with HTTPS in front
+- **Full control access** - Whoever gets in can trigger downloads and change Radarr
 
-⚠️ **Important**: Boxarr should ONLY be accessible within your trusted local network.
+⚠️ **Important**: Keep Boxarr on your trusted network, or reach it through a VPN or a reverse proxy with HTTPS, and turn sign-in on.
 
 ### How should I access Boxarr remotely?
 
@@ -347,15 +353,20 @@ For remote access, use one of these secure methods:
    - Access Boxarr as if you were local
    - Most secure option
 
-2. **Reverse Proxy with Authentication**
+2. **Reverse Proxy with HTTPS, and Boxarr's sign-in**
+
+   Turn on Boxarr's own sign-in (Settings → Security), and serve Boxarr through a reverse proxy that adds HTTPS:
    ```nginx
    location /boxarr/ {
-       auth_basic "Restricted";
-       auth_basic_user_file /etc/nginx/.htpasswd;
        proxy_pass http://localhost:8888;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
    }
    ```
    Serving Boxarr under `/boxarr/` also needs `BOXARR_URL_BASE=boxarr`, and the proxy must keep the `/boxarr/` prefix (no URI after the port). See [Reverse Proxy Setup](Reverse-Proxy-Setup).
+
+   If your proxy signs people in itself (Authelia, Authentik), Boxarr can rely on it instead (External). Read [External](Authentication#external) first: where Docker publishes Boxarr's port, the address Boxarr would trust can be everyone's.
 
 3. **SSH Tunnel**
    ```bash
@@ -365,15 +376,18 @@ For remote access, use one of these secure methods:
 
 ### What are the security implications?
 
-Since Boxarr has no authentication:
+While sign-in is off (the default after an upgrade):
 - ⚠️ **Anyone on your network can access it**
 - ⚠️ **They can change all settings**
 - ⚠️ **They can trigger movie downloads**
 - ⚠️ **They can access your Radarr through it**
+- ⚠️ **They can turn sign-in on with their own password** - see [If someone else reached Boxarr first](Authentication#if-someone-else-reached-boxarr-first)
 
-This is by design - Boxarr trusts your local network.
+While sign-in is on, a visitor needs the password (or, under External, to come through your proxy), and a script needs the API key. `/api/health` and, unless you switch them to a token, the two chart widgets still answer anyone.
 
-Since v2.1.2, other websites open in your browser can no longer read your Radarr API key or change Boxarr through your browser. This is not a login: anyone who can reach Boxarr directly can still do everything listed above.
+Since v2.1.2, other websites open in your browser can no longer read your Radarr API key or change Boxarr through your browser. This is not a login: with sign-in off, anyone who can reach Boxarr directly can still do everything listed above.
+
+Boxarr has no option to skip sign-in for local addresses: behind Docker every client can look local, and a website you visit could reach Boxarr through DNS rebinding as if it were on your network.
 
 ### Are my Radarr credentials safe?
 
@@ -382,15 +396,22 @@ Yes, with caveats:
 - Never transmitted to external services
 - Only used for Radarr API calls
 - Never sent to the browser (since v2.1.2): the setup page shows an empty key field ("Stored - leave blank to keep"), and the API returns `***` instead of the key
-- **BUT** anyone with Boxarr access can still change settings and use your Radarr through Boxarr, because there is no login
+- **BUT** while sign-in is off, anyone with Boxarr access can still change settings and use your Radarr through Boxarr
+
+Boxarr's own password (since v2.4.0) is stored only as a scrypt hash, and its API key only as a SHA-256, in `/config/auth.json` (mode 0600). The widget token is kept as it is, so Settings can show its embed URLs.
+
+### I forgot my Boxarr password. How do I get back in?
+
+Set `BOXARR_AUTH_PASSWORD_FILE` to a new password and restart, or run `docker exec boxarr python -m src.main --auth-reset` and restart, or set `BOXARR_AUTH_METHOD=none` and restart. Each has side effects: see [Authentication → Recovery](Authentication#recovery).
 
 ### How can I improve security?
 
-1. **Network isolation** - Run on isolated VLAN
-2. **Firewall rules** - Restrict access to specific IPs
-3. **Container restrictions** - Use Docker's security features
-4. **Regular updates** - Keep Boxarr updated
-5. **Monitor access** - Check logs regularly
+1. **Turn sign-in on** - Settings → Security ([Authentication](Authentication))
+2. **Network isolation** - Run on isolated VLAN
+3. **Firewall rules** - Restrict access to specific IPs
+4. **Container restrictions** - Use Docker's security features
+5. **Regular updates** - Keep Boxarr updated
+6. **Monitor access** - Check logs regularly. Failed sign-ins are logged as `Failed sign-in from <address>`
 
 ## 🌐 Network Questions
 
@@ -522,6 +543,7 @@ Yes:
 - **Weekly data**: `/config/weekly_pages/`
 - **Run history**: `/config/history/`
 - **Ignore list**: `/config/ignored_movies.json`
+- **Sign-in** (since v2.4.0): `/config/auth.json` and `/config/auth-sessions.json` ([details](Authentication#files)). A manual install without `BOXARR_DATA_DIRECTORY` keeps these two in `./config`
 - **Logs**: `/config/logs/`
 
 These are the Docker paths. A manual install should set the `BOXARR_DATA_DIRECTORY` environment variable, for example `BOXARR_DATA_DIRECTORY=./config`. Without it, only the logs go to `./config/logs`: the bundled `config/default.yaml` sets the data directory to `/config`, so the settings, weekly data, run history and ignore list go to `/config`. Since v2.2.1 the settings saved there are read back on the next start; earlier versions ignored them.
@@ -540,6 +562,7 @@ tar -czf boxarr-backup.tar.gz /config
 Yes, full REST API available:
 - Documentation: `http://localhost:8888/api/docs`
 - See [API Reference](API-Reference)
+- While sign-in is on (v2.4.0+), send Boxarr's API key in the `X-Api-Key` header ([Authentication](Authentication#the-api-key))
 
 ### Can I contribute to development?
 
